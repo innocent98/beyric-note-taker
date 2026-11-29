@@ -201,6 +201,62 @@ describe("a ready-made recipe", () => {
   });
 });
 
+describe("which workspaces a recipe works in", () => {
+  const inTeam = (can_manage = true) => ({ ...owner, team: { ...owner.team, is_personal: false, name: "Platform team", can_manage } });
+
+  it("a recipe of mine wears a short badge saying it is mine and works in every workspace", () => {
+    render(<RecipesView initial={withOwn(inTeam(), personal)} brief={brief} />);
+    const item = within(list()).getByRole("button", { name: new RegExp(personal.name) });
+    expect(within(item).getByText("Yours, every workspace")).toBeTruthy();
+  });
+
+  it("a team recipe wears no such badge", () => {
+    render(<RecipesView initial={withOwn(inTeam(), teamMade)} brief={brief} />);
+    const item = within(list()).getByRole("button", { name: new RegExp(teamMade.name) });
+    expect(within(item).queryByText("Yours, every workspace")).toBeNull();
+  });
+
+  it("opening a recipe of mine says who can use it", async () => {
+    render(<RecipesView initial={withOwn(inTeam(), personal)} brief={brief} />);
+    await pick(new RegExp(personal.name));
+    expect(within(form()).getByText("Only you can use this recipe, in every workspace.")).toBeTruthy();
+  });
+
+  it("an owner or admin in a team workspace can use a ready-made recipe for everyone in one click", async () => {
+    mocks.create.mockResolvedValue(teamMade);
+    render(<RecipesView initial={inTeam()} brief={brief} />);
+    await showStarters();
+    await pick(/Follow-up email/);
+    await userEvent.click(within(form()).getByRole("button", { name: "Use for everyone on Platform team" }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+    const sent = mocks.create.mock.calls[0][0];
+    expect(sent.visibility).toBe("team");
+    expect(sent.key).toBe("follow_up_email");
+    expect(sent.name).toBe("Follow-up email");
+  });
+
+  it("that button is not offered to a member, nor in a personal workspace", async () => {
+    render(<RecipesView initial={inTeam(false)} brief={brief} />);
+    await showStarters();
+    await pick(/Follow-up email/);
+    expect(within(form()).queryByRole("button", { name: /Use for everyone/ })).toBeNull();
+    cleanup();
+    render(<RecipesView initial={owner} brief={brief} />);
+    await showStarters();
+    await pick(/Follow-up email/);
+    expect(within(form()).queryByRole("button", { name: /Use for everyone/ })).toBeNull();
+  });
+
+  it("who can use a new recipe is asked right under its name, not at the foot of the form", async () => {
+    render(<RecipesView initial={inTeam()} brief={brief} />);
+    await userEvent.click(screen.getByRole("button", { name: "New recipe" }));
+    const who = screen.getByRole("radiogroup", { name: "Who can use it" });
+    const before = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(screen.getByLabelText("Name"), who)).toBe(true);
+    expect(before(who, screen.getByLabelText("Instruction"))).toBe(true);
+  });
+});
+
 describe("a recipe of your own", () => {
   it("is written with a name and an instruction, and listed once saved", async () => {
     mocks.create.mockResolvedValue(personal);

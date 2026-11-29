@@ -69,7 +69,10 @@ export function RecipesView({ initial, brief }: { initial: RecipeList; brief: Br
 
   const item = (r: Recipe) => (
     <button key={valueOf(r)} type="button" className="pick" aria-current={selected?.kind === "recipe" && selected.value === valueOf(r)} onClick={() => choose(valueOf(r))}>
-      <span className="pick-name">{r.name}</span>
+      <span className="pick-name">
+        {r.name}
+        {r.source === "personal" ? <span className="pick-tag">Yours, every workspace</span> : null}
+      </span>
       <span className="pick-preview">
         {OUTPUT[r.output_type]}
         {r.scope === "many" ? " · several meetings" : ""}

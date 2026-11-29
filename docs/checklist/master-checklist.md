@@ -7,7 +7,7 @@
 - [x] Reproduced live (scratch Postgres, real API, Next dev; `scripts/dev_workspace_stack.py` + `scripts/dev_workspace_flow.py`; one person, personal + two team workspaces). Backend and #286 scoping are correct on every list (Mine, Shared with me, `?meeting_id=`, recipes, brief)
 - [x] Real leak 1: choosing a workspace on a draft, meeting or series page reloaded that page (the old workspace's) and the sync moved the tab back; now opens the new workspace's Documents / Meetings (`planSwitch`)
 - [x] Real leak 2: the Templates and Vocabulary sidebar links opened the default workspace's list first; now scoped, with a test that fails for any sidebar link that neither names the workspace nor is a personal page
-- [x] Intended, now labelled: personal recipes show in every workspace ("Only you can use these, in every workspace."), team recipes only in their team, drafts say "In <workspace>"
+- [x] Intended, now labelled (lead's narrowed ask: production data was correct): drafts say "In <workspace>" in the list and the header; personal recipes carry "Yours, every workspace"; team recipes show only in their team; "Who can use it" sits under the recipe name and owners/admins get "Use for everyone on <workspace>" on a ready-made recipe
 - [x] Leak guard: six new tests in `tests/test_workspace_leaks.py` (drafts, cross-meeting, shared, deleted team, recipes, `?meeting_id=`); mutation-checked
 - [x] Report for the owner: Templates, Vocabulary and every Settings item, per workspace or per person, in the SOP (two person-level cards sit under "This workspace": Tasks switches, reminder-mail switch; not moved)
 - [ ] CI green on the pushed head, then his typed "merge #N"

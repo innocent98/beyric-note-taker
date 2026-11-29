@@ -98,6 +98,17 @@ describe("a draft being written", () => {
   });
 });
 
+describe("the workspace a draft belongs to", () => {
+  it("is named in the draft's header", () => {
+    show({ ...email(), team: { id: 4, name: "Alpha team" } });
+    expect(screen.getByText("In Alpha team")).toBeTruthy();
+  });
+  it("is left out when the draft has no workspace", () => {
+    show({ ...email(), team: null });
+    expect(screen.queryByText(/^In /)).toBeNull();
+  });
+});
+
 describe("a draft that failed", () => {
   it("shows the plain message and offers Regenerate and Discard, not Copy", () => {
     show(failed());
