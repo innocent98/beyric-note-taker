@@ -19,7 +19,8 @@ import { useWorkspaceUnread } from "@/components/app/use-workspace-unread";
 //
 // Choosing a team is a FULL page load (owner's request 2026-11-14): the browser loads the page again, on the new
 // team's address, so every screen, count and cached picker reads again for that team and nothing of the old team
-// is left on screen. On a page that is not one team's (the meeting page, Ask) the same page loads again.
+// is left on screen. A page opened by an id (a meeting, a draft, a series) is one workspace's thing, so choosing another workspace there opens
+// the new workspace's Meetings or Documents instead of loading the same page again (lib/active-team.ts `planSwitch`); any other page loads again.
 
 // How the switcher loads a page: an object, so a test can replace it (jsdom cannot navigate).
 export const pageLoad = { to: (href: string) => window.location.assign(href) };

@@ -67,6 +67,13 @@ describe("the Documents page", () => {
     expect(screen.getByText("Shared with Sales team")).toBeTruthy();
   });
 
+  it("names the workspace a draft of mine was made in (the owner could not tell which workspace a draft belonged to)", () => {
+    render(<DocumentsView initialTab="mine" initial={list(row(1, { team: { id: 4, name: "Alpha team" } }), row(2, { team: null }))} />);
+    const rows = within(screen.getByRole("list", { name: "Your drafts" })).getAllByRole("listitem");
+    expect(within(rows[0]).getByText("In Alpha team")).toBeTruthy();
+    expect(within(rows[1]).queryByText(/^In /)).toBeNull();
+  });
+
   it("has two tabs, Mine and Shared with me, and opens on the one asked for", () => {
     render(<DocumentsView initialTab="shared" initial={list(row(5, { access: "shared", owner_name: "Ada Obi" }))} />);
     const tabs = screen.getAllByRole("tab");

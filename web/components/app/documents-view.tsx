@@ -123,6 +123,7 @@ export function DocumentsView({ initialTab, initial }: { initialTab: DocumentsTa
                           <span>
                             <LocalTime iso={row.created_at} />
                           </span>
+                          {row.access !== "shared" && row.team ? <span>In {row.team.name}</span> : null}
                           {row.access === "shared" && row.owner_name ? <span>Shared by {row.owner_name}</span> : null}
                           {row.access !== "shared" && sharedWithPhrase(row.shared_with) ? <span>{sharedWithPhrase(row.shared_with)}</span> : null}
                         </span>

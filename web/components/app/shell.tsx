@@ -83,10 +83,10 @@ export function AppShell({
         </nav>
         <div className="nav-label">Configure</div>
         <nav className="nav" aria-label="Configure">
-          <NavLink href="/templates" label="Templates" current={current === "templates"} />
+          {scoped("/templates", "Templates", "templates")}
           {scoped("/recipes", "Recipes", "recipes")}
           {scoped("/documents", "Documents", "documents")}
-          <NavLink href="/vocabulary" label="Vocabulary" current={current === "vocabulary"} />
+          {scoped("/vocabulary", "Vocabulary", "vocabulary")}
           {scoped("/settings", "Settings", "settings")}
           <BillingNavLink current={current === "billing"} />
         </nav>

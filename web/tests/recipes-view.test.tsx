@@ -100,10 +100,17 @@ describe("the list", () => {
   it("says what My recipes is while it is empty, with one button that opens the ready-made ones", async () => {
     render(<RecipesView initial={owner} brief={brief} />);
     expect(screen.getByRole("heading", { name: "My recipes" })).toBeTruthy();
-    expect(within(list()).getByText(/Only you can use these. Nothing here yet/)).toBeTruthy();
+    expect(within(list()).getByText(/Only you can use these, in every workspace. Nothing here yet/)).toBeTruthy();
     expect(within(list()).queryByRole("button", { name: /Follow-up email/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Browse ready-made recipes" }));
     expect(within(list()).getByRole("button", { name: /Follow-up email/ })).toBeTruthy();
+  });
+
+  it("says a recipe of mine shows in every workspace, and a team recipe only in its workspace", () => {
+    const inTeam = { ...owner, team: { ...owner.team, is_personal: false, name: "Platform team" } };
+    render(<RecipesView initial={withOwn(inTeam, personal, teamMade)} brief={brief} />);
+    expect(within(list()).getByText("Only you can use these, in every workspace.")).toBeTruthy();
+    expect(within(list()).getByText("Everyone on Platform team can use these. They show only in this workspace.")).toBeTruthy();
   });
 
   it("says what Team recipes is while it is empty in a team workspace", () => {

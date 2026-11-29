@@ -166,8 +166,28 @@ describe("planSwitch: what choosing a team stores and loads", () => {
   });
   it("keeps the rest of the query, and a page that is not one team's loads as it is", () => {
     expect(planSwitch({ ...base, pathname: "/settings", query: "calendar=connected&team=2", teamId: 3 }).href).toBe("/settings?calendar=connected&team=3");
-    expect(planSwitch({ ...base, pathname: "/meetings/3", query: "q=1", teamId: 2 })).toEqual({ remember: 2, href: "/meetings/3?q=1" });
+    expect(planSwitch({ ...base, pathname: "/billing", query: "tab=plans", teamId: 2 })).toEqual({ remember: 2, href: "/billing?tab=plans" });
     expect(planSwitch({ ...base, pathname: "/documents", query: "tab=shared", teamId: 2 })).toEqual({ remember: 2, href: "/documents?tab=shared&team=2" });
+  });
+});
+
+// A meeting, a draft and a recurring series open by their id and belong to ONE workspace. Reloading the same page after
+// choosing another workspace would show that other workspace's thing under the new name (and the page then switches
+// the tab straight back: live bug 2026-11-29, "I switched and still see the other workspace's document"). So choosing
+// a workspace on one of them leaves it for that workspace's list.
+describe("planSwitch: a page opened by an id is left for the new workspace's list", () => {
+  const base = { query: "", defaultId: 1 };
+  it("a draft goes to Documents, a meeting and a series to Meetings, in the new workspace", () => {
+    expect(planSwitch({ ...base, pathname: "/documents/9", teamId: 2 })).toEqual({ remember: 2, href: "/documents?team=2" });
+    expect(planSwitch({ ...base, pathname: "/meetings/3", teamId: 3 })).toEqual({ remember: 3, href: "/?team=3" });
+    expect(planSwitch({ ...base, pathname: "/series/5", teamId: 2 })).toEqual({ remember: 2, href: "/?team=2" });
+  });
+  it("the default workspace is a list with no ?team=, and the old page's query is not carried over", () => {
+    expect(planSwitch({ ...base, pathname: "/documents/9", query: "from=meeting", teamId: 1 })).toEqual({ remember: null, href: "/documents" });
+    expect(planSwitch({ ...base, pathname: "/meetings/3", query: "q=1&team=2", teamId: 1 })).toEqual({ remember: null, href: "/" });
+  });
+  it("a page that is not one workspace's thing still loads as it is", () => {
+    expect(planSwitch({ ...base, pathname: "/teams", teamId: 2 })).toEqual({ remember: 2, href: "/teams" });
   });
 });
 

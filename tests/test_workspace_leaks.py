@@ -28,6 +28,7 @@ from app.models import (
     Decision,
     DecisionTask,
     Document,
+    DocumentMeeting,
     DocumentShare,
     Integration,
     Meeting,
@@ -710,3 +711,168 @@ def test_decision_links_never_name_another_workspaces_titles(app, session, cast)
     assert shown["replaced_by"] is None and shown["related_tasks"] == []
     in_y = get(pat, "/api/decisions", cast.y)
     assert "Decide DATA_Y" in in_y.text and "DATA_X" not in in_y.text
+
+
+# ---- drafts and recipes: the owner's flow, 2026-11-29 ---------------------------------------
+# "I copied a recipe in one workspace, made a document in a workspace, switched to another one, and
+# still see the other workspace's document there and the recipe I made elsewhere."
+# The rule (workspaces design, section 3; `app/recipes/visibility.py`): a draft shows under Mine
+# only in the workspace it was filed in, which is the workspace of the meeting it was made from
+# (whatever workspace was active when Make was pressed); under Shared with me only in the team it
+# was shared to; a personal recipe (`team_id` null) is the person's own and shows in EVERY
+# workspace on purpose; a team recipe shows only in its team.
+
+
+def post(handle, path, team=None, **body):
+    headers = {"X-CSRF-Token": handle.csrf}
+    if team is not None:
+        headers["X-Team-Id"] = str(team.id)
+    return handle.client.post(path, headers=headers, **body)
+
+
+def mine(handle, team, **params) -> set[str]:
+    rows = get(handle, "/api/documents", team, **params).json()["documents"]
+    return {row["title"] for row in rows}
+
+
+def test_a_draft_is_filed_in_its_meetings_workspace_whatever_workspace_pressed_make(
+    app, session, cast
+):
+    pat = sign_in(app, PAT)
+    # Y is the active workspace, the meeting lives in X: the draft is X's, never Y's
+    made = post(
+        pat,
+        "/api/documents",
+        cast.y,
+        json={"recipe_key": "follow_up_email", "meeting_ids": [cast.meetings["x"].id]},
+    )
+    assert made.status_code == 202, made.text
+    doc = session.get(Document, made.json()["id"])
+    session.refresh(doc)
+    assert doc.team_id == cast.x.id
+    doc.title = "MADE_IN_X_WHILE_Y_WAS_ACTIVE"
+    session.commit()
+    assert "MADE_IN_X_WHILE_Y_WAS_ACTIVE" in mine(pat, cast.x)
+    for other in (cast.y, cast.team["p"]):
+        assert "MADE_IN_X_WHILE_Y_WAS_ACTIVE" not in mine(pat, other), other.id
+    # nobody but Pat sees it, shared or not
+    assert "MADE_IN_X_WHILE_Y_WAS_ACTIVE" not in mine(sign_in(app, ADA), cast.x, shared="true")
+
+
+def test_a_cross_meeting_draft_stays_in_the_active_workspace_and_leaves_the_others_out(
+    app, session, cast
+):
+    pat = sign_in(app, PAT)
+    both = [cast.meetings["x"].id, cast.meetings["y"].id]  # one meeting from X, one from Y
+    made = post(
+        pat, "/api/documents", cast.x, json={"recipe_key": "status_report", "meeting_ids": both}
+    )
+    assert made.status_code == 202, made.text
+    assert made.json()["left_out_count"] == 1  # Y's meeting is not in X: left out, and said so
+    doc = session.get(Document, made.json()["id"])
+    session.refresh(doc)
+    assert doc.team_id == cast.x.id
+    made_from = session.query(DocumentMeeting.meeting_id).filter_by(document_id=doc.id).all()
+    assert [row[0] for row in made_from] == [cast.meetings["x"].id]
+    doc.title = "CROSS_MEETING_IN_X"
+    session.commit()
+    assert "CROSS_MEETING_IN_X" in mine(pat, cast.x)
+    assert "CROSS_MEETING_IN_X" not in mine(pat, cast.y)
+    assert "CROSS_MEETING_IN_X" not in mine(pat, cast.team["p"])
+
+
+def test_a_shared_draft_shows_to_the_team_it_was_shared_to_only_and_never_under_mine(
+    app, session, cast
+):
+    pat = sign_in(app, PAT)
+    pat_doc = session.query(Document).filter_by(title="DATA_X proposal").one()
+    pat_doc.title = "PAT_SHARED_TO_X"
+    session.commit()
+    shared = post(pat, f"/api/documents/{pat_doc.id}/share")
+    assert shared.status_code == 200, shared.text
+    ada = sign_in(app, ADA)
+    assert "PAT_SHARED_TO_X" in mine(ada, cast.x, shared="true")
+    assert "PAT_SHARED_TO_X" not in mine(ada, cast.x)  # not Ada's own
+    assert "PAT_SHARED_TO_X" not in mine(
+        ada, teams.personal_team(session, cast.ada.id), shared="true"
+    )
+    # Pat sees her own under Mine in X, and never in Shared with me (nor Mine in Y or personal)
+    assert "PAT_SHARED_TO_X" in mine(pat, cast.x)
+    assert "PAT_SHARED_TO_X" not in mine(pat, cast.x, shared="true")
+    for other in (cast.y, cast.team["p"]):
+        assert "PAT_SHARED_TO_X" not in mine(pat, other), other.id
+        assert "PAT_SHARED_TO_X" not in mine(pat, other, shared="true"), other.id
+
+
+def test_a_draft_whose_team_is_gone_shows_only_in_the_personal_workspace(app, session, cast):
+    """`documents.team_id` is set null when a team is deleted: such a draft belongs to its maker's
+    personal workspace (`made_in_clause`), never to a team workspace of theirs."""
+    orphan = Document(
+        owner_user_id=cast.pat.id,
+        team_id=None,
+        title="ORPHAN_OF_A_DELETED_TEAM",
+        output_type="document",
+        status="ready",
+    )
+    session.add(orphan)
+    session.commit()
+    pat = sign_in(app, PAT)
+    assert "ORPHAN_OF_A_DELETED_TEAM" in mine(pat, cast.team["p"])
+    assert "ORPHAN_OF_A_DELETED_TEAM" not in mine(pat, cast.x)
+    assert "ORPHAN_OF_A_DELETED_TEAM" not in mine(pat, cast.y)
+
+
+def test_a_personal_recipe_is_in_every_workspace_and_a_team_recipe_only_in_its_team(
+    app, session, cast
+):
+    pat = sign_in(app, PAT)
+    # "Use this recipe" saves a copy as the person's own: no team on it, in whatever workspace
+    copy = post(pat, "/api/recipes", cast.x, json={"key": "follow_up_email"})
+    assert copy.status_code == 201, copy.text
+    assert copy.json()["source"] == "personal"
+    saved = session.get(Recipe, copy.json()["id"])
+    assert saved.team_id is None and saved.owner_user_id == cast.pat.id
+    # a recipe saved "for everyone on" X belongs to X (Pat is an admin there)
+    team_made = post(
+        pat,
+        "/api/recipes",
+        cast.x,
+        json={"name": "ONLY_IN_X", "instruction": "Write.", "visibility": "team"},
+    )
+    assert team_made.status_code == 201, team_made.text
+
+    def names(team) -> set[str]:
+        rows = get(pat, "/api/recipes", team).json()["recipes"]
+        return {r["name"] for r in rows if r["source"] != "starter"}
+
+    for team in cast.team.values():  # personal: in all three, on purpose
+        assert copy.json()["name"] in names(team), team.id
+    assert "ONLY_IN_X" in names(cast.x)
+    assert "ONLY_IN_X" not in names(cast.y)
+    assert "ONLY_IN_X" not in names(cast.team["p"])
+    # another person's personal recipe is theirs alone
+    other = sign_in(app, ADA)
+    assert copy.json()["name"] not in {
+        r["name"]
+        for r in get(other, "/api/recipes", cast.x).json()["recipes"]
+        if r["source"] != "starter"
+    }
+
+
+def test_the_meeting_page_lists_the_drafts_of_that_meeting_wherever_they_are_filed(
+    app, session, cast
+):
+    """`GET /api/documents?meeting_id=` ignores the active workspace on purpose:
+    the meeting page lists what was made from THAT meeting, and a meeting lives in one workspace
+    (the web moves the tab to it). It never lists another meeting's drafts."""
+    pat = sign_in(app, PAT)
+    x_meeting, y_meeting = cast.meetings["x"].id, cast.meetings["y"].id
+    for key, meeting_id in (("x", x_meeting), ("y", y_meeting)):
+        doc = session.query(Document).filter_by(title=f"{MARKS[key]} proposal").one()
+        session.add(DocumentMeeting(document_id=doc.id, meeting_id=meeting_id))
+    session.commit()
+    for team in cast.team.values():
+        seen = mine(pat, team, meeting_id=x_meeting)
+        assert "DATA_X proposal" in seen and "DATA_Y proposal" not in seen, team.id
+        seen = mine(pat, team, meeting_id=y_meeting)
+        assert "DATA_Y proposal" in seen and "DATA_X proposal" not in seen, team.id
