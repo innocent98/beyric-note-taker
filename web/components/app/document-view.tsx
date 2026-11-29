@@ -172,6 +172,7 @@ export function DocumentView({ initial }: { initial: DocumentDraft }) {
           </div>
           <p className="meta-line">
             <span>{KIND_NAME[doc.output_type]}</span>
+            {doc.team ? <span>In {doc.team.name}</span> : null}
             {!canEdit && doc.owner_name ? <span>Shared by {doc.owner_name}</span> : null}
             {sharedLine ? <span>{sharedLine}</span> : null}
             {doc.edited ? <span>Edited</span> : null}

@@ -5,7 +5,7 @@
 //      TEAM_PAGES). The server render reads this one: it cannot see the browser's storage.
 //   2. `sessionStorage`, which remembers the choice for the pages that carry no `?team=` (the meeting
 //      page, a draft). sessionStorage belongs to one tab, so a second tab never sees it.
-// Switching team is a FULL page load (components/app/team-switcher.tsx), so every screen reads again
+// Switching team is a FULL page load (components/app/team-switcher.tsx; from a meeting, draft or series it opens that workspace's list), so every screen reads again
 // for the team it opens on.
 // None of this exists while the server's `multi_team` switch is off: the shell draws no switcher and
 // marks nothing, and `activeTeamForRequest()` answers null.
@@ -148,13 +148,26 @@ export function activeTeamForRequest(): number | null {
 // Both are pure, so a test can run the real rules (components/app/team-switcher.tsx and active-team-sync.tsx
 // only carry the plan out).
 
+// The list a page opened by an id belongs to (`/documents/9` -> Documents, `/meetings/3` and `/series/5` -> Meetings), or
+// null for any other page.
+function listOfIdPage(pathname: string): string | null {
+  const clean = pathname.split(/[?#]/, 1)[0].replace(/\/$/, "");
+  if (/^\/documents\/[^/]+$/.test(clean)) return "/documents";
+  if (/^\/(meetings|series)\/[^/]+$/.test(clean)) return "/";
+  return null;
+}
+
 // What choosing `teamId` in the switcher does, from the page the person is on (`query` has no leading "?"):
 // `remember` is what this tab's storage must hold when the new page loads (null = nothing: the default team is
-// a link without `?team=`), `href` is the page to load. Choosing the default team on a team page loads the page
-// with no `?team=`, so storage MUST be empty by then: any team still remembered would be followed straight away
+// a link without `?team=`), `href` is the page to load (a page opened by an id is left for its list, above).
+// Choosing the default team on a team page loads the page with no `?team=`, so storage MUST be empty by then: any team still remembered would be followed straight away
 // (planSync's "follow").
 export function planSwitch(args: { pathname: string; query: string; teamId: number; defaultId: number | null }): { remember: number | null; href: string } {
   const remember = args.teamId === args.defaultId ? null : args.teamId;
+  // A meeting, a draft or a series is ONE workspace's thing: loading it again would show it under the new
+  // workspace's name (and the page would switch the tab straight back). Leave it for the new workspace's list.
+  const list = listOfIdPage(args.pathname);
+  if (list !== null) return { remember, href: withTeam(list, remember) };
   const here = `${args.pathname}${args.query ? `?${args.query}` : ""}`;
   return { remember, href: isTeamPage(args.pathname) ? withTeam(here, remember) : here };
 }

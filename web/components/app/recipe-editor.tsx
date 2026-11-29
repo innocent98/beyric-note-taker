@@ -11,6 +11,7 @@ import { briefWords, firstSentence, makesSentence, recipeErrorMessage, slug } fr
 export const NAME_MAX = 100;
 export const INSTRUCTION_MAX = 4000;
 export const MAX_CHOICES = 6;
+const TEAM_COPY_READY = (team: string) => `Saved for everyone on ${team}. Change anything below; it is ready to use when anyone presses Make on a meeting.`;
 const COPY_READY = "This is your own copy. Change anything below, or leave it as it is: it is ready to use when you press Make on a meeting.";
 const GONE = "That recipe is gone. It may have been archived in another tab.";
 
@@ -155,22 +156,22 @@ export function RecipeEditor({
 
   // "Use this recipe": the person's own copy in one click, opened for changes. It is named "My ..." so it can be told
   // from the ready-made one in the Make window.
-  async function makeMine(recipe: Recipe) {
+  async function makeMine(recipe: Recipe, visibility: "personal" | "team" = "personal") {
     if (busy) return;
     setBusy(true);
     onMessage(null);
     try {
       const made = await api.recipes.create({
         ...(recipe.key ? { key: recipe.key } : {}),
-        name: `My ${recipe.name}`.slice(0, NAME_MAX),
+        name: (visibility === "team" ? recipe.name : `My ${recipe.name}`).slice(0, NAME_MAX),
         instruction: recipe.instruction,
         output_type: recipe.output_type,
         options: recipe.options,
         scope: recipe.scope,
         uses_brief: recipe.uses_brief,
-        visibility: "personal",
+        visibility,
       });
-      onSaved(made, COPY_READY);
+      onSaved(made, visibility === "team" ? TEAM_COPY_READY(team.name) : COPY_READY);
     } catch (caught) {
       onMessage({ kind: "error", text: recipeErrorMessage(caught) });
     }
@@ -178,7 +179,7 @@ export function RecipeEditor({
   }
 
   const words = briefWords(team);
-  const copyNote = message?.kind === "saved" && message.text === COPY_READY ? message.text : null;
+  const copyNote = message?.kind === "saved" && (message.text === COPY_READY || message.text === TEAM_COPY_READY(team.name)) ? message.text : null;
 
   // A ready-made recipe, or a team recipe read by a member: described in words, not as greyed-out fields.
   if (mode.kind === "view") {
@@ -229,6 +230,11 @@ export function RecipeEditor({
             <Button type="button" size="md" disabled={busy} onClick={() => void makeMine(r)}>
               {busy ? "Making your copy..." : "Use this recipe"}
             </Button>
+            {r.source === "starter" && team.can_manage && !team.is_personal ? (
+              <Button kind="secondary" type="button" disabled={busy} onClick={() => void makeMine(r, "team")}>
+                Use for everyone on {team.name}
+              </Button>
+            ) : null}
             <Button kind="quiet" type="button" disabled={busy} onClick={() => onCopy(r)}>
               Change it before saving
             </Button>
@@ -255,6 +261,32 @@ export function RecipeEditor({
         value={fields.name}
         onChange={(event) => set("name", event.target.value)}
       />
+      {mode.kind === "new" && team.can_manage ? (
+        <fieldset className="field recipe-who">
+          <legend className="field-label">Who can use it</legend>
+          <div className="segmented" role="radiogroup" aria-label="Who can use it">
+            {(
+              [
+                ["personal", "Only me"],
+                ["team", `Everyone on ${team.name}`],
+              ] as const
+            ).map(([value, label]) => (
+              <label className="segmented-opt" key={value}>
+                <input type="radio" name="recipe-visibility" checked={visibility === value} onChange={() => setVisibility(value)} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+          {visibility === "team" ? (
+            <span className="field-hint">The team can use it and read its instruction. Only owners and admins can change it.</span>
+          ) : null}
+        </fieldset>
+      ) : null}
+      {mode.kind === "edit" ? (
+        <p className="field-hint">
+          {mode.recipe.source === "team" ? `Everyone on ${team.name} can use this recipe.` : "Only you can use this recipe, in every workspace."}
+        </p>
+      ) : null}
       <TextareaField
         id="recipe-instruction"
         label="Instruction"
@@ -358,27 +390,6 @@ export function RecipeEditor({
           </Button>
         </div>
       </div>
-      {mode.kind === "new" && team.can_manage ? (
-        <fieldset className="field recipe-who">
-          <legend className="field-label">Who can use it</legend>
-          <div className="segmented" role="radiogroup" aria-label="Who can use it">
-            {(
-              [
-                ["personal", "Only me"],
-                ["team", `Everyone on ${team.name}`],
-              ] as const
-            ).map(([value, label]) => (
-              <label className="segmented-opt" key={value}>
-                <input type="radio" name="recipe-visibility" checked={visibility === value} onChange={() => setVisibility(value)} />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
-          {visibility === "team" ? (
-            <span className="field-hint">The team can use it and read its instruction. Only owners and admins can change it.</span>
-          ) : null}
-        </fieldset>
-      ) : null}
         <div className="form-foot tpl-foot">
           <div className="tpl-foot-left">
             {mode.kind !== "edit" ? null : confirming ? (

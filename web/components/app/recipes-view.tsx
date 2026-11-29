@@ -69,16 +69,22 @@ export function RecipesView({ initial, brief }: { initial: RecipeList; brief: Br
 
   const item = (r: Recipe) => (
     <button key={valueOf(r)} type="button" className="pick" aria-current={selected?.kind === "recipe" && selected.value === valueOf(r)} onClick={() => choose(valueOf(r))}>
-      <span className="pick-name">{r.name}</span>
+      <span className="pick-name">
+        {r.name}
+        {r.source === "personal" ? <span className="pick-tag">Yours, every workspace</span> : null}
+      </span>
       <span className="pick-preview">
         {OUTPUT[r.output_type]}
         {r.scope === "many" ? " · several meetings" : ""}
       </span>
     </button>
   );
-  const group = (title: string, list: Recipe[], empty: ReactNode) => (
+  // `note`: one line under a filled group saying where it shows (the owner took a recipe of his own, which shows in
+  // every workspace on purpose, for a leak: live report 2026-11-29).
+  const group = (title: string, list: Recipe[], empty: ReactNode, note?: string) => (
     <div className="pick-group" key={title}>
       <h3 className="nav-label">{title}</h3>
+      {list.length > 0 && note ? <p className="field-hint pick-note">{note}</p> : null}
       {list.length > 0 ? list.map(item) : empty}
     </div>
   );
@@ -108,11 +114,12 @@ export function RecipesView({ initial, brief }: { initial: RecipeList; brief: Br
             "My recipes",
             groups.mine,
             <div className="pick-empty">
-              <p className="field-hint">Only you can use these. Nothing here yet: open a ready-made recipe and press Use this recipe, or write your own.</p>
+              <p className="field-hint">Only you can use these, in every workspace. Nothing here yet: open a ready-made recipe and press Use this recipe, or write your own.</p>
               <Button kind="secondary" size="sm" type="button" onClick={() => setStartersOpen(true)}>
                 Browse ready-made recipes
               </Button>
             </div>,
+            "Only you can use these, in every workspace.",
           )}
           {groups.team.length > 0 || !team.is_personal
             ? group(
@@ -121,6 +128,7 @@ export function RecipesView({ initial, brief }: { initial: RecipeList; brief: Br
                 <p className="field-hint pick-empty">
                   Recipes saved for everyone on {team.name}. None yet: {team.can_manage ? "save one and it shows here" : "an owner or admin can save one"}.
                 </p>,
+                `Everyone on ${team.name} can use these. They show only in this workspace.`,
               )
             : null}
           <div className="pick-group">

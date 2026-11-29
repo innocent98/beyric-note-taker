@@ -1153,6 +1153,8 @@ a.doc-chip:hover { background: var(--surface-hover); color: var(--text); text-de
 .pick-sub { margin: 0; padding: var(--space-3) var(--space-3) 2px; font-size: var(--text-xs); font-weight: 600; color: var(--text-3); }
 .pick-toggle[disabled] { cursor: default; }
 .pick-search { padding: 4px var(--space-3) var(--space-2); }
+.pick-tag { margin-left: var(--space-2); padding: 1px 6px; border-radius: 999px; background: var(--surface-2, var(--border-soft)); color: var(--text-3); font-size: var(--text-xs); font-weight: 500; white-space: nowrap; }
+.pick-note { margin: 0; padding: 0 var(--space-3) var(--space-2); }
 .pick-empty { margin: 0; padding: 4px var(--space-3) var(--space-3); }
 .pick-empty p { margin: 0 0 var(--space-2); }
 .recipe-intro p { margin: 0; }

@@ -76,12 +76,20 @@ describe("the switcher", () => {
     expect(load).toHaveBeenCalledWith(`${path}?team=5`);
   });
 
-  it("on a page that is not one team's (the meeting page, Ask) the same page is loaded again, the choice remembered", () => {
+  it("on a page opened by an id (a meeting, a draft) the person leaves it for the new workspace's list, the choice remembered", () => {
     at("/meetings/12");
     render(<TeamSwitcher teams={teams} variant="sidebar" />);
     fireEvent.change(select(), { target: { value: "4" } });
     expect(window.sessionStorage.getItem(TEAM_STORAGE_KEY)).toBe(":4");
-    expect(load).toHaveBeenCalledWith("/meetings/12");
+    // not "/meetings/12": that meeting belongs to the old workspace (live bug 2026-11-29)
+    expect(load).toHaveBeenCalledWith("/?team=4");
+  });
+
+  it("on a draft, choosing another workspace opens that workspace's Documents", () => {
+    at("/documents/9");
+    render(<TeamSwitcher teams={teams} variant="sidebar" />);
+    fireEvent.change(select(), { target: { value: "5" } });
+    expect(load).toHaveBeenCalledWith("/documents?team=5");
   });
 
   it("keeps the rest of the query (the Settings page after the calendar's callback)", () => {

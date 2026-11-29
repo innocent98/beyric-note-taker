@@ -96,6 +96,36 @@ describe("the pages that follow the workspace", () => {
     for (const path of ["/ask", "/notifications", "/recipes", "/documents"]) expect(html).toContain(`href="${path}?team=4"`);
   });
 
+  it("the sidebar links to Templates and Vocabulary carry the workspace too (live bug 2026-11-29: they opened the default workspace's list first)", () => {
+    const html = renderToStaticMarkup(
+      <AppShell current="templates" teams={teams}>
+        x
+      </AppShell>,
+    );
+    for (const path of ["/templates", "/vocabulary"]) expect(html).toContain(`href="${path}?team=4"`);
+    expect(isTeamPage("/templates") && isTeamPage("/vocabulary")).toBe(true);
+  });
+
+  // The guard for the whole class (it happened for Documents/Recipes/Ask/Notifications on 2026-11-25 and for
+  // Templates/Vocabulary on 2026-11-29): a sidebar link is either a link to the person's own pages, listed here,
+  // or it names the workspace. A new sidebar entry that is neither fails this test.
+  it("every sidebar link either names the workspace or is on the short list of the person's own pages", () => {
+    const html = renderToStaticMarkup(
+      <AppShell current="meetings" teams={teams}>
+        x
+      </AppShell>,
+    );
+    const hrefs = [...html.matchAll(/<a class="nav-link"[^>]*? href="([^"]+)"/g)].map((m) => m[1]);
+    expect(hrefs.length).toBeGreaterThan(10);
+    const personal = ["/teams", "/billing"];
+    for (const href of hrefs) {
+      const path = href.split("?", 1)[0];
+      if (personal.includes(path)) continue;
+      expect(isTeamPage(path), `${href} is not a team page`).toBe(true);
+      expect(href, `${href} does not name the workspace`).toContain("team=4");
+    }
+  });
+
   it("the Notifications link still shows the unread count", () => {
     const html = renderToStaticMarkup(
       <AppShell current="documents" teams={teams} unread={3}>

@@ -3,6 +3,16 @@
 
 ## Status snapshot (2026-11-13 addendum below; 2026-11-10, 00:15 WAT, reconciled against `main` at `176387e`; the 2026-11-07 detail below is history)
 
+**Addendum 2026-11-29: owner report "I switched workspace and still see the other workspace's document and recipe"** (branch `fix/workspace-drafts-recipes-scope`, SOP `docs/sop/2026-11-29-workspace-switch-and-drafts-scope.md`; web only, no backend change, no migration; PR number in the PR; **not merged: waits for his typed word**)
+- [x] Reproduced live (scratch Postgres, real API, Next dev; `scripts/dev_workspace_stack.py` + `scripts/dev_workspace_flow.py`; one person, personal + two team workspaces). Backend and #286 scoping are correct on every list (Mine, Shared with me, `?meeting_id=`, recipes, brief)
+- [x] Real leak 1: choosing a workspace on a draft, meeting or series page reloaded that page (the old workspace's) and the sync moved the tab back; now opens the new workspace's Documents / Meetings (`planSwitch`)
+- [x] Real leak 2: the Templates and Vocabulary sidebar links opened the default workspace's list first; now scoped, with a test that fails for any sidebar link that neither names the workspace nor is a personal page
+- [x] Intended, now labelled (lead's narrowed ask: production data was correct): drafts say "In <workspace>" in the list and the header; personal recipes carry "Yours, every workspace"; team recipes show only in their team; "Who can use it" sits under the recipe name and owners/admins get "Use for everyone on <workspace>" on a ready-made recipe
+- [x] Leak guard: six new tests in `tests/test_workspace_leaks.py` (drafts, cross-meeting, shared, deleted team, recipes, `?meeting_id=`); mutation-checked
+- [x] Report for the owner: Templates, Vocabulary and every Settings item, per workspace or per person, in the SOP (two person-level cards sit under "This workspace": Tasks switches, reminder-mail switch; not moved)
+- [ ] CI green on the pushed head, then his typed "merge #N"
+- [ ] Follow-ups: the Make dialog's Team select says the chosen team's brief is used but a one-meeting draft uses the meeting's workspace; series pages have no workspace sync; "In My team" wording for the personal workspace
+
 **Addendum 2026-11-25: auto-share rule made visible** (branch `feature/auto-share-visible-label`, SOP `docs/sop/2026-11-25-auto-share-visible-label.md`, migration `0066`, FE guide `docs/fe-integration-guide-workspaces.md` section 13; PR number below once open; **not merged: waits for his typed word**)
 - [x] Settings card says the rule also applies to meetings recorded in the Personal workspace (they are shared with the team and move into its workspace)
 - [x] Meeting page says "Shared with <team> by your auto-share rule" (with the existing Stop sharing and a Settings link) for the recorder; additive `shared_by_auto_share` on the meeting detail from a new `meetings.shared_by_auto_rule` flag (set by the rule, reset by every other share write); who the rule shares with is unchanged
