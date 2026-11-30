@@ -38,6 +38,7 @@ from app import (
     workspace,
     workspace_prefs,
 )
+from app.accounts import DEFAULT_TEMPLATES
 from app.audio import AudioError, NoSpeechError
 from app.bot_provider import (
     RETIRED_PROVIDERS,
@@ -1392,12 +1393,25 @@ def _step_speakers(session: Session, meeting: Meeting, provider, openai_client) 
     return True
 
 
-def _step_notes(session: Session, meeting: Meeting, openai_client) -> bool:
+def notes_template(session: Session, meeting: Meeting) -> Template:
+    """The template the notes are written with: the meeting's own (a deleted one still counts: the
+    row is kept), else its workspace's default, else the built-in General. `meetings.template_id`
+    is a required foreign key, so the first always answers today; the rest is the net under it, so
+    the notes step never stops for want of a template (never the recorder's personal one)."""
     template = session.get(Template, meeting.template_id)
-    if template is None:  # defensive: the workspace's own default, never the recorder's
-        template = session.get(
-            Template, workspace_prefs.for_meeting(session, meeting).default_template_id
+    if template is None:
+        fallback = workspace_prefs.for_meeting(session, meeting).default_template_id
+        template = session.get(Template, fallback) if fallback is not None else None
+    if template is None:
+        name, instructions = DEFAULT_TEMPLATES[0]
+        template = Template(
+            owner_user_id=meeting.owner_user_id, name=name, instructions=instructions
         )
+    return template
+
+
+def _step_notes(session: Session, meeting: Meeting, openai_client) -> bool:
+    template = notes_template(session, meeting)
     text = meeting.speaker_transcript or meeting.transcript or ""
     spent: list = []
     first_notes = meeting.notes is None  # a rewrite never re-shares what the owner unshared

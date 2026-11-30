@@ -985,6 +985,28 @@ def test_a_join_without_a_recorded_template_uses_the_calendar_template(session, 
     assert meeting.template_id == ada.template.id
 
 
+def test_a_join_in_a_workspace_with_no_templates_still_gets_its_bot(session, host, cal, ada):
+    """The owner's 2026-11-30 failure: his existing team workspace came out of the cutover with no
+    template, and the calendar join there ended `failed` (`no_template`) with no bot. The join is
+    now placed with the workspace's seeded default."""
+    from sqlalchemy import delete, update
+
+    from app.models import ScheduledJoin, Template, UserSettings, WorkspacePrefs
+
+    join = materialise(session, ada, cal)
+    workspace_id = join.team_id
+    session.execute(update(ScheduledJoin).values(template_id=None))
+    session.execute(update(UserSettings).values(calendar_template_id=None))
+    session.execute(update(WorkspacePrefs).values(calendar_template_id=None))
+    session.execute(delete(Template).where(Template.team_id == workspace_id))
+    session.commit()
+    run(session, host, cal, at(-1))
+    [meeting] = meetings(session)
+    assert host.bots_sent == 1 and state_of(session, join) == ("joined", None)
+    chosen = session.get(Template, meeting.template_id)
+    assert chosen.team_id == workspace_id and chosen.name == "General"
+
+
 # ---- the kill switch, and registration ----
 
 

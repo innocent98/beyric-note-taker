@@ -16,6 +16,7 @@ The rules that make that safe live here, in one place:
 from datetime import datetime
 
 from sqlalchemy import case, delete, func, select, text, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app import entitlements
@@ -57,9 +58,59 @@ def personal_team(session: Session, user_id: int) -> Team | None:
     ).first()
 
 
+def ensure_default_templates(
+    session: Session, team_id: int, owner_user_id: int | None = None
+) -> int:
+    """Give a workspace with no live template the four default templates; returns how many were
+    added (0 when it already has any, so a workspace is never changed once it has its own). The
+    rule: every workspace has the defaults, anyone may add more, and a workspace is never empty
+    (2026-11-30: a team workspace that came out of the cutover with none could not record).
+
+    `owner_user_id` is who the rows say wrote them: the workspace's owner unless named. Idempotent
+    and safe against two callers at once: the insert skips a name that is already live in the
+    workspace (the unique index `uq_templates_team_name`), so a race adds each name once. In the
+    caller's transaction (flushes, no commit)."""
+    from app.accounts import DEFAULT_TEMPLATES  # accounts imports this module
+
+    has_one = session.scalar(
+        select(Template.id)
+        .where(Template.team_id == team_id, Template.deleted_at.is_(None))
+        .limit(1)
+    )
+    if has_one is not None:
+        return 0
+    if owner_user_id is None:
+        owner_user_id = session.scalar(select(Team.owner_user_id).where(Team.id == team_id))
+        if owner_user_id is None:  # no such workspace
+            return 0
+    added = session.execute(
+        pg_insert(Template)
+        .values(
+            [
+                {
+                    "owner_user_id": owner_user_id,
+                    "team_id": team_id,
+                    "name": name,
+                    "instructions": instructions,
+                }
+                for name, instructions in DEFAULT_TEMPLATES
+            ]
+        )
+        .on_conflict_do_nothing(
+            index_elements=[Template.team_id, Template.name],
+            index_where=Template.deleted_at.is_(None),
+        )
+        .returning(Template.id)
+    ).all()
+    session.flush()
+    return len(added)
+
+
 def ensure_personal_team(session: Session, user: User) -> Team:
     """The person's personal team, made if they have none (a flag-off join dissolves it). In the
-    caller's transaction (flushes, no commit; `user` must have an id)."""
+    caller's transaction (flushes, no commit; `user` must have an id). It is made without templates:
+    `accounts.add_user_defaults` seeds a new account's, and a workspace found with none is given
+    the defaults when its templates are listed or a meeting is placed in it."""
     team = personal_team(session, user.id)
     if team is None:
         team = Team(owner_user_id=user.id, is_personal=True)
@@ -317,13 +368,7 @@ def create_owned_team(
     session.add(team)
     session.flush()
     session.add(TeamMember(team_id=team.id, user_id=user.id, role="owner"))
-    from app.accounts import DEFAULT_TEMPLATES  # accounts imports this module
-
-    session.add_all(
-        Template(owner_user_id=user.id, team_id=team.id, name=n, instructions=text)
-        for n, text in DEFAULT_TEMPLATES
-    )
-    session.flush()
+    ensure_default_templates(session, team.id, user.id)
     return team
 
 

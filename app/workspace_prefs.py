@@ -162,6 +162,21 @@ def default_template_id(session: Session, team_id: int, user_id: int | None = No
     )
 
 
+def usable_template_id(session: Session, team_id: int, user_id: int | None = None) -> int | None:
+    """`default_template_id`, but a workspace with no live template is given the four defaults
+    first (`teams.ensure_default_templates`, in the caller's transaction, flushed not committed), so
+    a join or a new meeting never fails for want of one. A person who is not a member of the
+    workspace still gets none, and nothing is seeded for them."""
+    found = default_template_id(session, team_id, user_id)
+    if found is not None:
+        return found
+    if user_id is not None and teams.membership(session, user_id, team_id) is None:
+        return None
+    if teams.ensure_default_templates(session, team_id) == 0:
+        return None  # the workspace is gone
+    return default_template_id(session, team_id, user_id)
+
+
 @dataclass(frozen=True)
 class MeetingContext:
     """What a meeting reads from its workspace. `recorder` is None when the recorder's account is

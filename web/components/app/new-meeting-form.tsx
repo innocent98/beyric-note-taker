@@ -31,7 +31,9 @@ export function NewMeetingForm({ templates, busy }: { templates: Template[]; bus
       const name = title.trim();
       const meeting = await api.meetings.create({
         url: url.trim(),
-        template_id: Number(templateId),
+        // No template in the list (not expected: every workspace has the standard four): send none and the
+        // server uses the workspace's default, instead of `Number("")` = 0 and a `template_required` refusal.
+        ...(templateId ? { template_id: Number(templateId) } : {}),
         ...(name ? { title: name } : {}),
       });
       router.push(`/meetings/${meeting.id}`);

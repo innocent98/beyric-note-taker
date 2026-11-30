@@ -3,6 +3,14 @@
 
 ## Status snapshot (2026-11-13 addendum below; 2026-11-10, 00:15 WAT, reconciled against `main` at `176387e`; the 2026-11-07 detail below is history)
 
+**Addendum 2026-11-30: every workspace has the four default templates** (branch `fix/workspace-default-templates`, SOP `docs/sop/2026-11-30-default-templates-in-every-workspace.md`; FE guide `docs/fe-integration-guide-workspaces.md` section 14; **migration 0067, seed only, changes production data: needs an Opus review**; PR number in the PR; **not merged: waits for his typed word**)
+- [x] Reproduced on a live local stack: an older team workspace (no template rows after the cutover) lists `[]`, web send bot is 400 `template_required` (the form sent `0`), calendar join fails `no_template`, Send now 409
+- [x] `teams.ensure_default_templates` on new teams, classes and a new account's personal workspace; migration 0067 seeds every workspace with no live template (idempotent, downgrade no-op by design); rehearsed on the production-shaped dataset (7 empty workspaces seeded, 0 FAIL)
+- [x] Safety net: listing seeds; calendar join, Send now and a web send with no template named use the workspace default; `template_id` optional; the notes step falls back
+- [x] Web: New meeting form sends no `template_id` on an empty list; Templates screen says the workspace comes with the standard templates (vitest written, **not run locally**)
+- [x] Last template cannot be deleted (409 `last_template`, already present, now tested)
+- [ ] **Not verified:** the web screens in a browser; the real server; after deploy check no workspace is without a live template (SQL in the SOP, Operate)
+
 **Addendum 2026-11-29: owner report "I switched workspace and still see the other workspace's document and recipe"** (branch `fix/workspace-drafts-recipes-scope`, SOP `docs/sop/2026-11-29-workspace-switch-and-drafts-scope.md`; web only, no backend change, no migration; PR number in the PR; **not merged: waits for his typed word**)
 - [x] Reproduced live (scratch Postgres, real API, Next dev; `scripts/dev_workspace_stack.py` + `scripts/dev_workspace_flow.py`; one person, personal + two team workspaces). Backend and #286 scoping are correct on every list (Mine, Shared with me, `?meeting_id=`, recipes, brief)
 - [x] Real leak 1: choosing a workspace on a draft, meeting or series page reloaded that page (the old workspace's) and the sync moved the tab back; now opens the new workspace's Documents / Meetings (`planSwitch`)

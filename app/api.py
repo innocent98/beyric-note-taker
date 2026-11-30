@@ -761,7 +761,9 @@ def create_meeting(
     placement is under way; the text never says whose meeting holds it). 502 `bot_send_failed`
     when the bot host did not take the bot. The meeting is born in the active workspace (the
     `X-Team-Id` header, else the default one): a member may record into any workspace they belong
-    to, on their own hours."""
+    to, on their own hours. `template_id` may be left out: the notes then use the workspace's
+    default template (a workspace with none is given the four standard ones first); a template
+    named that is not a live one of this workspace is 400 `template_required`."""
     meeting = services.create_meeting(
         session,
         provider,

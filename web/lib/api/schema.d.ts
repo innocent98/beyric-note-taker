@@ -4549,7 +4549,7 @@ export interface components {
         /** NewMeeting */
         NewMeeting: {
             /** Template Id */
-            template_id: number;
+            template_id?: number | null;
             /** Title */
             title?: string | null;
             /** Url */

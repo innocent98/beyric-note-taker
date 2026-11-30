@@ -219,7 +219,10 @@ class WaitlistAccepted(BaseModel):
 
 class NewMeeting(Body):
     url: str
-    template_id: int
+    # Optional: left out (or null), the notes use the active workspace's default template (the
+    # person's own choice for it, else its oldest), so a workspace is never one that cannot record.
+    # A template named that is not a live one of the active workspace is 400 `template_required`.
+    template_id: int | None = None
     # An optional name for the meeting. Cleaned like a calendar event's title (one plain line, cut
     # at 200 characters); blank or only spaces means no title, so the list shows "Google Meet
     # <code>". The 1000 is only a guard against a huge body, not the stored length.

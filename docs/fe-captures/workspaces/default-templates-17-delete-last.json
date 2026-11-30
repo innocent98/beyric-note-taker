@@ -1,0 +1,23 @@
+{
+  "note": "The last template of a workspace cannot be deleted.",
+  "as": "Ada",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/templates/15",
+    "headers": {
+      "X-CSRF-Token": "<csrf-B>",
+      "X-Team-Id": "4",
+      "Cookie": "session=<cookie>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "last_template",
+        "message": "Keep at least one template. Add another one first, then delete this."
+      }
+    }
+  }
+}

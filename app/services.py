@@ -42,6 +42,7 @@ from app import (
     usage,
     visibility,
     workspace,
+    workspace_prefs,
 )
 from app.bot_provider import (
     BotDuplicate,
@@ -710,6 +711,8 @@ def _create_meeting(
         )  # a Safe Links wrapper (its data= can name the reader) goes
     if workspace_team_id is None:  # no workspace named: the person's default one
         workspace_team_id = teams.ensure_team(session, user).id
+    if template_id is None:  # none named: the person's choice for this workspace, else its oldest
+        template_id = workspace_prefs.usable_template_id(session, workspace_team_id, user.id)
     template = _workspace_template(session, workspace_team_id, template_id)
     if template is None:  # also a template of another workspace: it looks like a missing one
         raise Refused(400, "template_required", "Choose a template for the notes.")
@@ -1089,7 +1092,12 @@ def manager_or_403(session: Session, user: User, workspace: Team) -> None:
 
 
 def list_templates(session: Session, workspace: Team) -> list[Template]:
-    """The workspace's live templates, by name. The route has checked the caller belongs to it."""
+    """The workspace's live templates, by name. The route has checked the caller belongs to it. A
+    workspace with none is given the four defaults first (every workspace has them; the cutover left
+    some without), so this list is never empty and the Templates page never has to send the person
+    elsewhere."""
+    if teams.ensure_default_templates(session, workspace.id):
+        session.commit()
     return list(
         session.scalars(
             select(Template)

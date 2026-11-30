@@ -202,7 +202,7 @@ def _has_template(session: Session, join: ScheduledJoin) -> bool:
     (what `placement._resolve` needs). A queued join naming a template of another workspace is
     still sendable: placement uses the workspace's default for it."""
     workspace_id = workspace_prefs.workspace_for(session, join.user_id, join.team_id)
-    return workspace_prefs.default_template_id(session, workspace_id, join.user_id) is not None
+    return workspace_prefs.usable_template_id(session, workspace_id, join.user_id) is not None
 
 
 def _event_title(session: Session, join: ScheduledJoin) -> str | None:

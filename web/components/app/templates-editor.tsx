@@ -151,7 +151,14 @@ export function TemplatesEditor({
 
   return (
     <div className="stack-md">
-      <PageHead title="Templates" subtitle="Instructions tell the notes writer what to focus on.">
+      <PageHead
+        title="Templates"
+        subtitle={
+          workspace.isPersonal
+            ? "Instructions tell the notes writer what to focus on."
+            : "Instructions tell the notes writer what to focus on. Every workspace comes with the standard templates."
+        }
+      >
         {canEdit && !workspace.isPersonal ? (
           <Button kind="secondary" size="md" type="button" disabled={copying} onClick={() => void copyFromPersonal()}>
             {copying ? "Copying..." : "Copy from my personal workspace"}
@@ -168,6 +175,15 @@ export function TemplatesEditor({
         <Alert kind="info">{`Only owners and admins of ${workspace.name} can change its templates. You can use them for your meetings.`}</Alert>
       ) : null}
       {copyNote ? <Alert kind="info">{copyNote}</Alert> : null}
+      {templates.length === 0 ? (
+        // Not expected: the server gives every workspace the standard four when it lists them. If the
+        // list still arrives empty the page says what to do without sending the person elsewhere.
+        <Alert kind="info">
+          {canEdit
+            ? "No templates here yet. Reload the page to get the standard ones, or write your own with Add template."
+            : "No templates here yet. Reload the page to get the standard ones."}
+        </Alert>
+      ) : null}
       <div className="split">
         <section className="card split-list" aria-label={workspace.isPersonal ? "Your templates" : `Templates of ${workspace.name}`}>
           {templates.map((t) => (

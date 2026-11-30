@@ -374,19 +374,26 @@ def test_a_host_that_refuses_the_bot_is_502_and_changes_nothing(web, session, ho
     assert web.post(SEND.format(join.id)).status_code == 200  # and a later press works
 
 
-def test_a_missing_calendar_template_is_409_template_required(web, session, host, owner_world):
+def test_a_workspace_with_no_template_left_still_sends_with_the_default(
+    web, session, host, owner_world
+):
+    """Every workspace has the four default templates (2026-11-30): with none left the join is
+    given them and the bot goes, where it used to be 409 `template_required`."""
     join = join_row(session, owner_world)
     join.template_id = None
     owner_world.user_settings.calendar_template_id = None
-    # Notes need a template of the join's workspace: with none left there is nothing to use
     session.execute(
         update(Template)
         .where(Template.team_id == join.team_id)
         .values(deleted_at=datetime.now(UTC))
     )
     session.commit()
-    error_of(web.post(SEND.format(join.id)), 409, "template_required")
-    assert host.bots_sent == 0
+    response = web.post(SEND.format(join.id))
+    assert response.status_code == 200, response.text
+    assert host.bots_sent == 1
+    meeting = session.scalars(select(Meeting)).one()
+    chosen = session.get(Template, meeting.template_id)
+    assert chosen.team_id == join.team_id and chosen.deleted_at is None
 
 
 # ---- the list ----

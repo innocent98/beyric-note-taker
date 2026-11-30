@@ -117,6 +117,15 @@ describe("login", () => {
 });
 
 describe("new meeting form", () => {
+  it("with no template in the list sends none, so the workspace's default is used", async () => {
+    mocks.create.mockResolvedValue(captured<Meeting>("33-meeting-create.json"));
+    render(<NewMeetingForm templates={[]} busy={false} />);
+    await userEvent.type(screen.getByLabelText("Meeting link"), "https://meet.google.com/abc-defg-hij");
+    await userEvent.click(screen.getByRole("button", { name: "Send note taker" }));
+    expect(mocks.create).toHaveBeenCalledWith({ url: "https://meet.google.com/abc-defg-hij" });
+    expect(mocks.create.mock.calls[0][0]).not.toHaveProperty("template_id");
+  });
+
   it("sends the link and the chosen template, then opens the meeting", async () => {
     mocks.create.mockResolvedValue(captured<Meeting>("33-meeting-create.json"));
     render(<NewMeetingForm templates={templates} busy={false} />);

@@ -676,3 +676,100 @@ After the recorder presses Stop sharing (the existing `DELETE /api/meetings/{id}
 | Born shared by the workspace's default is not labelled | verified live (16, 17) |
 | The notes step | **stood in for**: the capture writes a ready meeting and calls `teams.apply_share_default`, the one line the pipeline calls (`app/pipeline.py`); no model ran |
 | Rule naming the workspace the meeting is recorded in; team deleted or left | by tests only (`tests/test_auto_share_label.py`), not captured |
+
+
+## 14. Default templates: every workspace has the four, and a meeting never needs a template named
+
+*Added 2026-11-30 (fix for the owner's report: Luran Team's Templates list was empty and a meeting started there never got its bot). Every response below is copied from `docs/fe-captures/workspaces/default-templates-NN-*.json`, captured against the running app by `scripts/capture_workspace_default_templates.py`.*
+
+### 14.1 The rule, in the FE's terms
+
+Every workspace (personal, team, class) has the four standard templates: Client call, General, Interview, Team update (the list is sorted by name; the workspace's *default* is the oldest one, "General"). Anyone who may write a workspace's templates can add more. A workspace's template list is **never empty**, and starting a meeting never fails because the workspace has none.
+
+| Call | What changed |
+|---|---|
+| `GET /api/templates` | A workspace that has no live template is given the four first, then answers (capture 05, 07). The first call after the fix is therefore a write on the server; the FE sees nothing different. Listed again: the same four, nothing added twice (capture 06). |
+| `POST /api/meetings` | `template_id` is now **optional** (omitted or `null`): the notes use the workspace's default template (the person's own calendar-template choice for that workspace, else its oldest). Before, a missing or empty-list `template_id` was 422 `validation_error` or, with `0`, 400 `template_required`. |
+| `POST /api/meetings` with a template of another workspace | **Unchanged**: 400 `template_required`. |
+| `DELETE /api/templates/{id}` on the last live template | **Unchanged**: 409 `last_template`. |
+
+### 14.2 Real responses
+
+`GET /api/templates` with `X-Team-Id: 3` for "Luran Team", which had **no template rows** (capture 05, status 200; two of the four shown, the others have the same shape):
+
+```json
+{
+  "templates": [
+    {
+      "id": 10,
+      "name": "Client call",
+      "instructions": "Focus on what the client asked for, commitments made, deadlines, concerns raised, and next steps. Group action items by who owns them."
+    },
+    {
+      "id": 9,
+      "name": "General",
+      "instructions": "Write a summary, key points, decisions, action items with owners, and open questions."
+    }
+  ]
+}
+```
+
+`POST /api/meetings` in a workspace with no template rows, body {"url": "https://meet.google.com/aaa-bbbb-ccc"} (capture 08, status 201; trimmed to the fields that matter, every value verbatim):
+
+```json
+{
+  "id": 1,
+  "status": "bot_sent",
+  "template_id": 13,
+  "template_name": "General",
+  "workspace_team_id": 4,
+  "workspace": {
+    "id": 4,
+    "name": "Second team",
+    "is_personal": false,
+    "kind": "team"
+  }
+}
+```
+
+The same with `"template_id": null` (capture 12): status 201.
+
+A template of another workspace (capture 11, status 400):
+
+```json
+{
+  "error": {
+    "code": "template_required",
+    "message": "Choose a template for the notes."
+  }
+}
+```
+
+Deleting the last template (capture 17, status 409):
+
+```json
+{
+  "error": {
+    "code": "last_template",
+    "message": "Keep at least one template. Add another one first, then delete this."
+  }
+}
+```
+
+### 14.3 What the FE must do
+
+- **New meeting form:** when the template list is empty (not expected any more), send **no** `template_id`. Never send `Number("")` = `0`: that is 400 `template_required` ("Choose a template for the notes."), which is what the person saw on 2026-11-30. `web/components/app/new-meeting-form.tsx` does this.
+- **Templates screen:** never present "copy from your personal workspace" as the way to get templates. The four are already there. "Copy from my personal workspace" stays as an optional extra button for owners and admins of a team workspace. An empty list (not expected) says to reload and offers Add template.
+- **Vocabulary:** may legitimately be empty ("0 terms" plus the add field); its "Copy from my personal workspace" button is optional too. Unchanged.
+- A person who deleted down to one template gets 409 `last_template`: show its `message` as it is.
+
+### 14.4 Verification table (section 14)
+
+| Behaviour | Status |
+|---|---|
+| Empty workspace lists the four, member sees them too, second list adds nothing | verified live (captures 05 to 07) |
+| Meeting started in an empty workspace with no `template_id` / `null` gets the default (General) | verified live (08, 09, 12); the bot host is a stand-in (`FakeBotHost`), no real bot was sent |
+| Foreign template refused, last template cannot be deleted | verified live (11, 17) |
+| Calendar auto-join and Send now in an empty workspace | by tests only (`tests/test_join_runner.py`, `tests/test_send_now.py`, `tests/test_workspace_default_templates.py`), not captured over HTTP: they need a connected calendar |
+| Migration 0067 on production-shaped data | rehearsed (`scripts/rehearse_workspaces_cutover.py`: 7 empty workspaces seeded, no existing row changed); not run on the real server |
+| The web screens (new-meeting form, Templates empty note) | vitest cases written; not run locally (no `node_modules` here), CI runs them; not looked at in a browser |
