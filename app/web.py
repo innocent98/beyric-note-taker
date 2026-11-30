@@ -140,7 +140,15 @@ def create_meeting(
 ):
     try:
         meeting = services.create_meeting(
-            session, provider, user, url, parse_id(template_id), request.app.state.settings
+            session,
+            provider,
+            user,
+            url,
+            # A form always names a template: an empty, malformed or huge id is a plain 400, never
+            # the workspace default (that is for the JSON API, where `template_id` may be left
+            # out). 0 is the id that is never valid.
+            parse_id(template_id) or 0,
+            request.app.state.settings,
         )
     except Refused as exc:
         # The submitted link is not echoed back: a Zoom link carries its meeting password.

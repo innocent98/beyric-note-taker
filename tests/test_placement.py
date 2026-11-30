@@ -490,11 +490,13 @@ def test_a_missing_template_falls_back_to_the_calendar_template(session, host, a
     assert place(session, host, req).template_id == ada_template.id
 
 
-def test_no_template_at_all_is_an_error_before_anything_is_sent(session, host, ada):
+def test_no_template_at_all_is_placed_with_the_workspaces_seeded_default(session, host, ada):
+    """Every workspace has the four default templates (2026-11-30): none at all is not an error."""
     req = PlacementRequest(ada.id, "google_meet", CODE, url_of(CODE), None, "calendar")
-    with pytest.raises(ValueError):
-        place(session, host, req)
-    assert host.bots_sent == 0
+    meeting = place(session, host, req)
+    assert host.bots_sent == 1
+    chosen = session.get(Template, meeting.template_id)
+    assert (chosen.name, chosen.team_id) == ("General", meeting.workspace_team_id)
 
 
 def test_a_source_the_meetings_table_does_not_know_is_refused_before_anything_is_sent(

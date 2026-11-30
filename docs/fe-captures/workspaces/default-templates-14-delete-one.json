@@ -1,0 +1,18 @@
+{
+  "note": "Deleting one of several is fine.",
+  "as": "Ada",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/templates/14",
+    "headers": {
+      "X-CSRF-Token": "<csrf-B>",
+      "X-Team-Id": "4",
+      "Cookie": "session=<cookie>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 204,
+    "body": null
+  }
+}

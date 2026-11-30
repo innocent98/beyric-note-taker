@@ -44,16 +44,22 @@ DEFAULT_TEMPLATES = [
 
 
 def add_user_defaults(session: Session, user: User) -> list[Template]:
-    """Add `user`'s own copy of the default templates and a settings row whose calendar template
-    is their "General", in the caller's transaction (no commit; `user` must have an id)."""
-    templates = [
-        Template(owner_user_id=user.id, name=name, instructions=instructions)
-        for name, instructions in DEFAULT_TEMPLATES
-    ]
-    session.add_all(templates)
-    session.flush()
-    session.add(UserSettings(user_id=user.id, calendar_template_id=templates[0].id))
+    """Give `user` a workspace of their own with the default templates in it, and a settings row
+    whose calendar template is their "General", in the caller's transaction (no commit; `user` must
+    have an id). The personal workspace is born with the four (`teams.ensure_default_templates`),
+    the same way every other workspace is; a person who already has one keeps what it holds."""
     teams.ensure_team(session, user)  # a team of one, so no query is ever team-less
+    personal = teams.ensure_personal_team(session, user)
+    teams.ensure_default_templates(session, personal.id, user.id)
+    templates = list(
+        session.scalars(
+            select(Template)
+            .where(Template.team_id == personal.id, Template.deleted_at.is_(None))
+            .order_by(Template.id)
+        )
+    )
+    general = next((t for t in templates if t.name == DEFAULT_TEMPLATES[0][0]), templates[0])
+    session.add(UserSettings(user_id=user.id, calendar_template_id=general.id))
     return templates
 
 

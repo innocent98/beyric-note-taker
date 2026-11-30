@@ -210,23 +210,23 @@ def test_a_meeting_written_with_it_can_still_be_rewritten_with_another(
     assert response.json()["template_name"] == "General"
 
 
-def test_a_deleted_template_cannot_be_chosen_for_a_new_meeting_or_a_rewrite(
+def test_a_deleted_template_cannot_be_chosen_for_a_rewrite_and_a_new_meeting_uses_a_live_one(
     api, session, template, second, fake_openai
 ):
     finished = ready(session, template)
     api.delete(f"/api/templates/{second.id}")
-    error_of(
-        api.post("/api/meetings", {"url": MEET, "template_id": second.id}),
-        400,
-        "template_required",
-    )
+    # A rewrite still refuses it. A new meeting whose (stale) form names it is not blocked: the
+    # workspace's default is used (never the deleted one).
     error_of(
         api.post(f"/api/meetings/{finished.id}/regenerate", {"template_id": second.id}),
         400,
         "template_required",
     )
+    made = api.post("/api/meetings", {"url": MEET, "template_id": second.id})
+    assert made.status_code == 201, made.text
+    assert made.json()["template_id"] != second.id
     assert fake_openai.chat_calls == []
-    assert session.scalars(select(Meeting)).all() == [finished]
+    assert len(session.scalars(select(Meeting)).all()) == 2
 
 
 def test_a_meeting_still_being_written_finishes_with_the_deleted_template(

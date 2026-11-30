@@ -42,6 +42,7 @@ from app import (
     usage,
     visibility,
     workspace,
+    workspace_prefs,
 )
 from app.bot_provider import (
     BotDuplicate,
@@ -582,6 +583,21 @@ def _workspace_template(
     ).first()
 
 
+def _is_retired_template_of(session: Session, workspace_team_id: int, template_id: int) -> bool:
+    """Whether `template_id` is a deleted template of this very workspace (not another's, and not
+    one that never existed)."""
+    return (
+        session.scalar(
+            select(Template.id).where(
+                Template.id == template_id,
+                Template.team_id == workspace_team_id,
+                Template.deleted_at.is_not(None),
+            )
+        )
+        is not None
+    )
+
+
 def hours_cap_message(cap_seconds: int, reason: str | None = None) -> str:
     """What a person reads when their recorded hours stop a new recording. `reason` is the grants
     rule's (`no_plan`: none held, `no_hours`: all used); without it (the old cap rule) the words
@@ -710,7 +726,21 @@ def _create_meeting(
         )  # a Safe Links wrapper (its data= can name the reader) goes
     if workspace_team_id is None:  # no workspace named: the person's default one
         workspace_team_id = teams.ensure_team(session, user).id
+    if template_id is None:  # none named: the person's choice for this workspace, else its oldest
+        template_id = workspace_prefs.usable_template_id(session, workspace_team_id, user.id)
     template = _workspace_template(session, workspace_team_id, template_id)
+    if (
+        template is None
+        and _in_range(template_id)
+        and _is_retired_template_of(session, workspace_team_id, template_id)
+    ):
+        # A stale tab's form names a template of THIS workspace that was deleted since: the
+        # workspace's default is used, a bot is never blocked by an old form.
+        template = _workspace_template(
+            session,
+            workspace_team_id,
+            workspace_prefs.usable_template_id(session, workspace_team_id, user.id),
+        )
     if template is None:  # also a template of another workspace: it looks like a missing one
         raise Refused(400, "template_required", "Choose a template for the notes.")
 
@@ -1089,7 +1119,12 @@ def manager_or_403(session: Session, user: User, workspace: Team) -> None:
 
 
 def list_templates(session: Session, workspace: Team) -> list[Template]:
-    """The workspace's live templates, by name. The route has checked the caller belongs to it."""
+    """The workspace's live templates, by name. The route has checked the caller belongs to it. A
+    workspace with none is given the four defaults first (every workspace has them; the cutover left
+    some without), so this list is never empty and the Templates page never has to send the person
+    elsewhere."""
+    if teams.ensure_default_templates(session, workspace.id):
+        session.commit()
     return list(
         session.scalars(
             select(Template)

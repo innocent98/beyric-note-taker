@@ -3,6 +3,14 @@
 
 ## Status snapshot (2026-11-13 addendum below; 2026-11-10, 00:15 WAT, reconciled against `main` at `176387e`; the 2026-11-07 detail below is history)
 
+**Addendum 2026-11-30: every workspace has the four default templates** (branch `fix/workspace-default-templates`, SOP `docs/sop/2026-11-30-default-templates-in-every-workspace.md`; FE guide `docs/fe-integration-guide-workspaces.md` section 14; **migration 0068, seed only, changes production data: needs an Opus review**; PR number in the PR; **not merged: waits for his typed word**)
+- [x] Reproduced on a live local stack: an older team workspace (no template rows after the cutover) lists `[]`, web send bot is 400 `template_required` (the form sent `0`), calendar join fails `no_template`, Send now 409
+- [x] `teams.ensure_default_templates` on new teams, classes and a new account's personal workspace; migration 0068 seeds every workspace with no live template (idempotent, downgrade no-op by design); rehearsed on the production-shaped dataset (7 empty workspaces seeded, 0 FAIL)
+- [x] Safety net: listing seeds; calendar join, Send now and a web send with no template named use the workspace default; `template_id` optional; the notes step falls back
+- [x] Web: New meeting form sends no `template_id` on an empty list; Templates screen says the workspace comes with the standard templates (vitest written, **not run locally**)
+- [x] Last template cannot be deleted (409 `last_template`, already present, now tested)
+- [ ] **Not verified:** the web screens in a browser; the real server; after deploy check no workspace is without a live template (SQL in the SOP, Operate)
+
 **Addendum 2026-11-30: owner report "private to me" on a meeting held in his team workspace** (branch `fix/team-meetings-shared-by-default`, SOP `docs/sop/2026-11-30-team-meetings-shared-by-default.md`, migration `0067`, FE guide `docs/fe-integration-guide-workspaces.md` section 14; PR #290; **contains a migration that changes production data: needs an Opus review; not merged: waits for his typed word**)
 - [x] Reproduced live first (scratch Postgres, production-shaped rows): cause is the stale `share_new_meetings=false` stored on teams made before the release, for every role and both creation paths; `birth_share_team_id` runs on every path
 - [x] Migration `0067` switches the team default on for every non-personal team (1 team changed in the rehearsal; production count to be read before deploying); personal stays private; Keep private still wins

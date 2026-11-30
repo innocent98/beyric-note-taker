@@ -351,7 +351,7 @@ def _resolve(session: Session, req: PlacementRequest) -> tuple[User, int, int]:
         workspace_id = workspace_prefs.workspace_for(session, user.id, req.workspace_team_id)
     template_id = req.template_id
     if template_id is None:
-        template_id = workspace_prefs.default_template_id(session, workspace_id, user.id)
+        template_id = workspace_prefs.usable_template_id(session, workspace_id, user.id)
     owned = (
         None
         if template_id is None
@@ -360,7 +360,7 @@ def _resolve(session: Session, req: PlacementRequest) -> tuple[User, int, int]:
         )
     )
     if owned is None and req.source != "manual":  # a calendar join: never fail at the door
-        owned = workspace_prefs.default_template_id(session, workspace_id, user.id)
+        owned = workspace_prefs.usable_template_id(session, workspace_id, user.id)
     if owned is None:
         raise ValueError("the template is missing or belongs to another workspace")
     return user, owned, workspace_id

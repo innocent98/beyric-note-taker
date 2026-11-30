@@ -928,7 +928,6 @@ def test_create_needs_a_real_template(api, template, fake_bot):
     "body",
     [
         {},
-        {"url": MEET},
         {"template_id": 1},
         {"url": MEET, "template_id": "1"},
         {"url": MEET, "template_id": True},

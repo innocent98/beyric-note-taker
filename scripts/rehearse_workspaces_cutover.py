@@ -13,6 +13,8 @@ checks the rules of the workspaces design (sections 8 and 12):
 * every person who can still sign in has exactly one personal workspace they own;
 * every meeting, notification, template, vocabulary term, connection and join has a workspace;
 * every calendar connection sits in the person's default workspace (computed here, independently);
+* migration 0068 gives every workspace that has no live template the four default templates, and
+  changes no existing template row;
 * it then downgrades to 0061, checks nothing was lost, and upgrades again.
 
 Prints a markdown table of the row counts (for the SOP) and exits 1 on any broken rule. The
@@ -270,10 +272,59 @@ def main() -> int:
                 text("select count(*) from teams where is_personal")
             ).scalar()
         started = time.monotonic()
-        command.upgrade(cfg, "head")
+        command.upgrade(cfg, "0067")  # the workspaces cutover and what followed, before 0068
         took = time.monotonic() - started
         with engine.connect() as conn:
+            # what 0068 must do (2026-11-30): seed the four default templates into every workspace
+            # with no live template, and touch nothing else
+            empty_before = {
+                r[0]
+                for r in conn.execute(
+                    text(
+                        "select t.id from teams t where not exists (select 1 from templates x "
+                        "where x.team_id = t.id and x.deleted_at is null)"
+                    )
+                )
+            }
+            templates_before_0068 = conn.execute(
+                text(
+                    "select id, team_id, name, instructions, deleted_at from templates order by id"
+                )
+            ).all()
+        started = time.monotonic()
+        command.upgrade(cfg, "head")
+        took_0068 = time.monotonic() - started
+        with engine.connect() as conn:
             after = counts(conn)
+            kept = conn.execute(
+                text(
+                    "select id, team_id, name, instructions, deleted_at from templates order by id"
+                )
+            ).all()
+            check(
+                [row for row in kept if row in templates_before_0068] == templates_before_0068,
+                "0068: no existing template row changed",
+            )
+            check(
+                len(kept) == len(templates_before_0068) + 4 * len(empty_before),
+                f"0068: four templates added to each of the {len(empty_before)} empty workspaces",
+            )
+            without = conn.execute(
+                text(
+                    "select count(*) from teams t where not exists (select 1 from templates x "
+                    "where x.team_id = t.id and x.deleted_at is null)"
+                )
+            ).scalar()
+            check(without == 0, "0068: every workspace has at least one live template")
+            wrong = conn.execute(
+                text(
+                    "select count(*) from teams t where t.id = any(:ids) and "
+                    "(select count(*) from templates x where x.team_id = t.id "
+                    " and x.deleted_at is null and x.owner_user_id = t.owner_user_id) <> 4"
+                ),
+                {"ids": list(empty_before)},
+            ).scalar()
+            check(wrong == 0, "0068: each seeded workspace holds exactly four, its owner's")
             check(visibility_checksum(conn) == sums, "meeting visibility columns unchanged")
             for table in ("meetings", "notifications", "calendar_connections", "scheduled_joins"):
                 column = "workspace_team_id" if table == "meetings" else "team_id"
@@ -374,7 +425,10 @@ def main() -> int:
             print(f"| `{table}` | {before[table]} | {after[table]} |")
         made_teams = after["teams"] - before["teams"]
         print(f"\npersonal teams: {personal_before} before, {personal_before + made_teams} after")
-        print(f"upgrade 0061 to head: {took:.1f} s; meeting visibility checksum {sums}")
+        print(
+            f"upgrade 0061 to 0067: {took:.1f} s, 0068: {took_0068:.2f} s "
+            f"({len(empty_before)} empty workspaces seeded); meeting visibility checksum {sums}"
+        )
     finally:
         engine.dispose()
         with admin.connect() as conn:

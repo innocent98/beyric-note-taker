@@ -64,6 +64,18 @@ describe("templates", () => {
     expect(await screen.findByText("Nothing to copy: every personal template is already here.")).toBeTruthy();
   });
 
+  it("an empty list never sends the person to their personal workspace as the way forward", () => {
+    render(<TemplatesEditor initial={[]} workspace={MANAGER} />);
+    const note = screen.getByText(/No templates here yet. Reload the page to get the standard ones/);
+    expect(note.textContent).not.toMatch(/personal/i); // the copy button stays, as an optional extra
+    expect(screen.getByRole("button", { name: /Add template/ })).toBeTruthy();
+  });
+
+  it("a team workspace says it comes with the standard templates", () => {
+    render(<TemplatesEditor initial={TEMPLATES} workspace={MANAGER} />);
+    expect(screen.getByText(/Every workspace comes with the standard templates\./)).toBeTruthy();
+  });
+
   it("the personal workspace has no copy button and is fully editable", () => {
     render(<TemplatesEditor initial={TEMPLATES} workspace={{ name: "your personal workspace", isPersonal: true, canEdit: true }} />);
     expect(screen.queryByRole("button", { name: "Copy from my personal workspace" })).toBeNull();
