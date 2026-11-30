@@ -835,7 +835,7 @@ Every workspace (personal, team, class) has the four standard templates: Client 
 |---|---|
 | `GET /api/templates` | A workspace that has no live template is given the four first, then answers (capture 05, 07). The first call after the fix is therefore a write on the server; the FE sees nothing different. Listed again: the same four, nothing added twice (capture 06). |
 | `POST /api/meetings` | `template_id` is now **optional** (omitted or `null`): the notes use the workspace's default template (the person's own calendar-template choice for that workspace, else its oldest). Before, a missing or empty-list `template_id` was 422 `validation_error` or, with `0`, 400 `template_required`. |
-| `POST /api/meetings` with a template of another workspace | **Unchanged**: 400 `template_required`. |
+| `POST /api/meetings` with a template of another workspace | **Unchanged**: 400 `template_required`. A template of the **same** workspace that was deleted since (a stale tab) is not an error any more: the workspace's default is used (by test, `tests/test_workspace_default_templates.py`; not captured). |
 | `DELETE /api/templates/{id}` on the last live template | **Unchanged**: 409 `last_template`. |
 
 ### 15.2 Real responses

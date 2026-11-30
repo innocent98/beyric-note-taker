@@ -172,8 +172,10 @@ def usable_template_id(session: Session, team_id: int, user_id: int | None = Non
         return found
     if user_id is not None and teams.membership(session, user_id, team_id) is None:
         return None
-    if teams.ensure_default_templates(session, team_id) == 0:
-        return None  # the workspace is gone
+    # Whether this call added the four or lost a race to another request that did (its insert then
+    # adds nothing, every name conflicting), ask again: the rows are there. None only when the
+    # workspace is gone.
+    teams.ensure_default_templates(session, team_id)
     return default_template_id(session, team_id, user_id)
 
 

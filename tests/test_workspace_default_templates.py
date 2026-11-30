@@ -314,3 +314,55 @@ def test_the_default_templates_match_migration_0068s_copy():
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
     assert migration.DEFAULTS == accounts.DEFAULT_TEMPLATES
+
+
+# ---- review fixes: a lost seeding race, and a stale tab -------------------------------------
+
+
+def test_a_lost_seeding_race_still_finds_the_template_the_winner_committed(
+    session, cast, engine, monkeypatch
+):
+    """GET /templates commits the four while a placement seeds the same empty workspace: the loser's
+    insert adds nothing (ON CONFLICT DO NOTHING), and it must use what is there, not answer none."""
+    from sqlalchemy.orm import Session
+
+    from app import workspace_prefs
+
+    empty(session, cast.x.id)
+    real = teams.ensure_default_templates
+
+    def winner_first(sess, team_id, owner_user_id=None):
+        with Session(engine) as other:  # the other request, committed before this one's insert
+            assert real(other, team_id) == 4
+            other.commit()
+        return 0  # what the loser's own insert reports: every name conflicted
+
+    monkeypatch.setattr(teams, "ensure_default_templates", winner_first)
+    found = workspace_prefs.usable_template_id(session, cast.x.id, cast.ada.id)
+    assert found is not None
+    assert session.get(Template, found).name == "General"
+
+
+def test_a_stale_template_of_the_same_workspace_does_not_block_a_bot(app, session, cast, fake_bot):
+    """An old form in a stale tab names a template that was deleted since: the workspace's default
+    is used instead of a 400."""
+    ada = sign_in(app, ADA)
+    doomed = live(session, cast.x.id)[1]
+    assert call(ada, "DELETE", f"/api/templates/{doomed.id}", cast.x).status_code == 204
+    made = call(ada, "POST", "/api/meetings", cast.x, {"url": URL, "template_id": doomed.id})
+    assert made.status_code == 201, made.text
+    chosen = session.get(Template, session.get(Meeting, made.json()["id"]).template_id)
+    assert chosen.team_id == cast.x.id and chosen.deleted_at is None
+
+
+def test_a_template_of_another_workspace_or_none_at_all_is_still_a_400(
+    app, session, cast, fake_bot
+):
+    ada = sign_in(app, ADA)
+    elsewhere = live(session, cast.personal[cast.ada.id].id)[0]
+    for template_id in (elsewhere.id, 999_999, 0, 2**40):
+        refused = call(
+            ada, "POST", "/api/meetings", cast.x, {"url": URL, "template_id": template_id}
+        )
+        error_of(refused, 400, "template_required")
+    assert fake_bot.sent == []
