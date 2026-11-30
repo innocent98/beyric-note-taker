@@ -54,7 +54,10 @@ export function MeetingTeamCard({ meeting: m, teams, busy, onShare, onUnshare, o
   const options = teams.filter((t) => !t.is_personal);
   const [picked, setPicked] = useState<number | null>(null);
   const [asking, setAsking] = useState<"move" | "back" | null>(null);
-  const selected = picked ?? m.team?.id ?? options[0]?.id ?? null;
+  // A meeting recorded in a team workspace is that team's to share by default: the card says what is true
+  // (shared with the team, or private to you) instead of offering "a team" as an extra chore.
+  const workspace = m.workspace && !m.workspace.is_personal ? m.workspace : null;
+  const selected = picked ?? workspace?.id ?? m.team?.id ?? options[0]?.id ?? null;
   const selectedTeam = options.find((t) => t.id === selected) ?? null;
 
   if (m.owned_by_team) {
@@ -105,6 +108,79 @@ export function MeetingTeamCard({ meeting: m, teams, busy, onShare, onUnshare, o
   if (!m.can_share || (options.length === 0 && !m.shared_with_team)) return null;
 
   const shared = m.shared_with_team && m.team !== null;
+  if (workspace) {
+    const name = shared ? (m.team?.name ?? workspace.name) : workspace.name;
+    return (
+      <Card compact>
+        <h2 className="sh-title" id="share-team-label">
+          {shared ? `Shared with ${name}` : "Private to you"}
+        </h2>
+        <p className="sh-sub" id="share-team-sub">
+          {shared
+            ? `Everyone in ${name} can read these notes, the transcript and the tasks. You stay the owner.`
+            : m.kept_private
+              ? `You kept this meeting private. Nobody in ${name} can read it.`
+              : `Only you can read this meeting. Nobody in ${name} can see it yet.`}
+        </p>
+        {shared && m.shared_by_auto_share ? (
+          <p className="sh-sub mt-note" id="share-team-auto">
+            Shared with {name} by your auto-share rule. Keep private makes this meeting private; to change the rule for new
+            meetings, go to <AppLink href="/settings">Settings</AppLink>.
+          </p>
+        ) : null}
+        {options.length > 1 && m.can_move ? (
+          <div className="mt-fields">
+            <SelectField
+              id="meeting-team"
+              label="Move to"
+              compact
+              value={selected ?? ""}
+              disabled={busy}
+              onChange={(event) => setPicked(Number(event.target.value))}
+              options={options.map((t) => [t.id, t.name] as const)}
+            />
+          </div>
+        ) : null}
+        <div className="mt-actions">
+          {shared ? (
+            <Button kind="secondary" size="md" type="button" disabled={busy} onClick={onUnshare}>
+              Keep private
+            </Button>
+          ) : (
+            <Button size="md" type="button" disabled={busy} onClick={() => onShare(workspace.id)}>
+              Share with {workspace.name}
+            </Button>
+          )}
+          {m.can_move && selected !== null ? (
+            <Button kind="secondary" size="md" type="button" disabled={busy} onClick={() => setAsking("move")}>
+              Move to team
+            </Button>
+          ) : null}
+        </div>
+        {shared ? (
+          <p className="sh-sub mt-note">Keeping it private makes it private again. Tasks from this meeting go back to you; teammates&apos; assignments are removed.</p>
+        ) : null}
+        {m.can_move ? <p className="sh-sub mt-note">Sharing lets the team read it. Moving gives it to the team.</p> : null}
+        <ConfirmDialog
+          open={asking === "move"}
+          title={`Move this meeting to ${selectedTeam?.name ?? "the team"}?`}
+          confirm="Move meeting"
+          busy={busy}
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            setAsking(null);
+            if (selected !== null) onMove(selected);
+          }}
+        >
+          <p>{MOVE_WARNING}</p>
+          <p>
+            Its tasks move to the team&apos;s board, and anyone assigned who is not on the team is unassigned. Posts already made
+            to Slack stay where they are.
+          </p>
+        </ConfirmDialog>
+      </Card>
+    );
+  }
   return (
     <Card compact>
       <h2 className="sh-title" id="share-team-label">

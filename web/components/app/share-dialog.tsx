@@ -80,6 +80,7 @@ export function ShareDialog({
   title,
   participants,
   members,
+  teamName = null,
   hasTranscript,
   language,
   onClose,
@@ -90,6 +91,10 @@ export function ShareDialog({
   title: string;
   participants: string[];
   members: TeamMember[];
+  // The team this meeting is shared with (its workspace's), when it is: its members (everyone in `members`
+  // but the sender) are listed to tick. Null for a private meeting or a personal workspace: nobody is listed,
+  // and an outside address is typed as before.
+  teamName?: string | null;
   hasTranscript: boolean;
   // The language the page is showing: the dialog starts with it.
   language: NoteLanguage;
@@ -98,6 +103,8 @@ export function ShareDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [people, setPeople] = useState<Person[]>([]);
+  // The team's members, ticked or not (the ones named in the meeting start ticked).
+  const [team, setTeam] = useState<{ member: TeamMember; picked: boolean }[]>([]);
   const [extras, setExtras] = useState<string[]>([]);
   const [typed, setTyped] = useState("");
   const [lang, setLang] = useState<NoteLanguage>(language);
@@ -111,17 +118,23 @@ export function ShareDialog({
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) {
+      const listed = teamName ? members.filter((m) => !m.is_you) : [];
+      const named = new Set(listed.map((m) => m.email));
+      setTeam(listed.map((member) => ({ member, picked: participants.some((n) => emailOf(n, [member]) !== null) })));
       setPeople(
-        participants.map((name) => {
-          const email = emailOf(name, members);
-          return {
-            name,
-            email,
-            picked: email !== null,
-            adding: false,
-            typed: "",
-          };
-        }),
+        participants
+          // A participant who is one of the listed members is that row: not drawn twice.
+          .filter((name) => !named.has(emailOf(name, listed) ?? ""))
+          .map((name) => {
+            const email = emailOf(name, members);
+            return {
+              name,
+              email,
+              picked: email !== null,
+              adding: false,
+              typed: "",
+            };
+          }),
       );
       setExtras([]);
       setTyped("");
@@ -144,6 +157,12 @@ export function ShareDialog({
   const recipients = useMemo(() => {
     const seen = new Set<string>();
     const out: { email: string; name: string | null }[] = [];
+    for (const t of team) {
+      if (t.picked && !seen.has(t.member.email.toLowerCase())) {
+        seen.add(t.member.email.toLowerCase());
+        out.push({ email: t.member.email, name: t.member.name });
+      }
+    }
     for (const p of people) {
       if (p.picked && p.email && !seen.has(p.email.toLowerCase())) {
         seen.add(p.email.toLowerCase());
@@ -157,7 +176,7 @@ export function ShareDialog({
       }
     }
     return out;
-  }, [people, extras]);
+  }, [team, people, extras]);
 
   function commitExtra(raw = typed) {
     const parts = raw
@@ -185,6 +204,7 @@ export function ShareDialog({
     else setPerson(index, { adding: Boolean(email), typed: email });
   }
 
+  const allPicked = team.length > 0 && team.every((t) => t.picked);
   const count = recipients.length;
   const tooMany = count > MAX_RECIPIENTS;
   const countText =
@@ -245,6 +265,49 @@ export function ShareDialog({
             </button>
           </div>
           <div className="tm-dialog-body">
+            {team.length > 0 ? (
+              <div className="field">
+                <div className="sh-team-head">
+                  <span className="field-label" id="sh-team-label">
+                    Members of {teamName}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-link sh-add"
+                    onClick={() => setTeam((current) => current.map((t) => ({ ...t, picked: !allPicked })))}
+                  >
+                    {allPicked ? "Clear all" : "Select all"}
+                  </button>
+                </div>
+                <ul className="sh-people" aria-labelledby="sh-team-label">
+                  {team.map((t, index) => (
+                    <li className="sh-person" key={t.member.user_id}>
+                      <label className="sh-person-main">
+                        <input
+                          type="checkbox"
+                          className="sh-box"
+                          checked={t.picked}
+                          onChange={(event) =>
+                            setTeam((current) => current.map((x, i) => (i === index ? { ...x, picked: event.target.checked } : x)))
+                          }
+                          aria-label={`Send to ${t.member.name}`}
+                        />
+                        <span
+                          className={`avatar avatar-30 ${AVATAR_TONES[index % AVATAR_TONES.length]}`}
+                          aria-hidden="true"
+                        >
+                          {initials(t.member.name)}
+                        </span>
+                        <span className="sh-person-text">
+                          <span className="sh-person-name">{t.member.name}</span>
+                          <span className="sh-person-email">{t.member.email}</span>
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             {people.length > 0 ? (
               <div className="field">
                 <span className="field-label" id="sh-people-label">
@@ -317,7 +380,7 @@ export function ShareDialog({
             ) : null}
             <div className="field">
               <label className="field-label" htmlFor="sh-other">
-                Add other people
+                {team.length > 0 ? "Someone outside the team" : "Add other people"}
               </label>
               <div className="tm-chipbox">
                 {extras.map((email) => (

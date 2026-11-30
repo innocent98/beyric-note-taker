@@ -413,8 +413,9 @@ export function TeamView({
                 Share new meetings with the team
               </div>
               <div className="pl-row-sub" id="tm-share-sub">
-                Meetings recorded by owners and admins are shared when their notes are ready. Members share their own
-                meetings from the meeting page. Meetings you shared before stay as they are.
+                On: a meeting recorded in this workspace is shared with everyone in it from the start, whoever recorded it,
+                and its recorder can press Keep private on the meeting page. Off: new meetings stay private until their
+                recorder shares them. Meetings already recorded do not change.
                 {multiTeam ? " Someone who chose a team under Settings, Share my new meetings with, follows that choice instead." : ""}
               </div>
             </div>

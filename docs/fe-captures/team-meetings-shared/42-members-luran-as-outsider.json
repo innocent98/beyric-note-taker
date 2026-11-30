@@ -1,0 +1,22 @@
+{
+  "note": "Olu is not in Luran Team: refused.",
+  "as": "Olu",
+  "request": {
+    "method": "GET",
+    "path": "/api/team/members",
+    "headers": {
+      "X-Team-Id": "5",
+      "Cookie": "session=<cookie>"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "not_found",
+        "message": "No such team."
+      }
+    }
+  }
+}
