@@ -1,6 +1,6 @@
 # SOP: A meeting recorded in a team workspace is shared with the team by default (fix for "private to me")
 
-**What shipped.** Migration `0068` switches `teams.share_new_meetings` on for every team workspace, so a meeting recorded in a team made before the Workspaces release is shared with that team from birth, like in newer teams. The meeting page's sharing card now says what is true in a team workspace ("Shared with <team>" with **Keep private**, or "Private to you" with **Share with <team>**), and the Share notes dialog lists the team's members to tick. One additive API field (`kept_private`). PR: `fix/team-meetings-shared-by-default` into `main` (number in the checklist entry). **Contains a migration that changes production data; needs an Opus review. Not merged.**
+**What shipped.** Migration `0068` switches `teams.share_new_meetings` on for every team workspace, so a meeting recorded in a team made before the Workspaces release is shared with that team from birth, like in newer teams. The meeting page's sharing card now says what is true in a team workspace ("Shared with <team>" with **Keep private**, or "Private to you" with **Share with <team>**), and the Share notes dialog lists the team's members to tick. One additive API field (`kept_private`). PR: `fix/team-meetings-shared-by-default` into `main` (#290). **Contains a migration that changes production data; needs an Opus review. Not merged.**
 
 ## Why
 
