@@ -3,13 +3,13 @@
 
 ## Status snapshot (2026-11-13 addendum below; 2026-11-10, 00:15 WAT, reconciled against `main` at `176387e`; the 2026-11-07 detail below is history)
 
-**Addendum 2026-11-30: owner report "private to me" on a meeting held in his team workspace** (branch `fix/team-meetings-shared-by-default`, SOP `docs/sop/2026-11-30-team-meetings-shared-by-default.md`, migration `0068`, FE guide `docs/fe-integration-guide-workspaces.md` section 14; PR #290; **contains a migration that changes production data: needs an Opus review; not merged: waits for his typed word**)
+**Addendum 2026-11-30: owner report "private to me" on a meeting held in his team workspace** (branch `fix/team-meetings-shared-by-default`, SOP `docs/sop/2026-11-30-team-meetings-shared-by-default.md`, migration `0067`, FE guide `docs/fe-integration-guide-workspaces.md` section 14; PR #290; **contains a migration that changes production data: needs an Opus review; not merged: waits for his typed word**)
 - [x] Reproduced live first (scratch Postgres, production-shaped rows): cause is the stale `share_new_meetings=false` stored on teams made before the release, for every role and both creation paths; `birth_share_team_id` runs on every path
-- [x] Migration `0068` switches the team default on for every non-personal team (1 team changed in the rehearsal; production count to be read before deploying); personal stays private; Keep private still wins
+- [x] Migration `0067` switches the team default on for every non-personal team (1 team changed in the rehearsal; production count to be read before deploying); personal stays private; Keep private still wins
 - [x] Sharing card in a team workspace: "Shared with <team>" + Keep private, or "Private to you" + Share with <team>; additive `kept_private` on the meeting detail
 - [x] Share notes dialog lists the workspace team's members (name, email, Select all) plus an outside-email field; sends to the ticked people only; a private meeting lists no one; members of other teams are never listed (404 captured)
 - [x] Team switch wording and the privacy page phrase updated (the latter for lawyer review); 42 live captures
-- [ ] CI green on the pushed head, Opus review of `0068`, then his typed "merge #N"; `0067` chain line to be fixed by whichever merges second
+- [ ] CI green on the pushed head, Opus review of `0067`, then his typed "merge #N"; this PR merges first, the default-templates PR re-chains onto `0067` as `0068`
 - [ ] Follow-up: "Share all my private meetings in this workspace" for meetings recorded before the fix (not built)
 
 **Addendum 2026-11-29: owner report "I switched workspace and still see the other workspace's document and recipe"** (branch `fix/workspace-drafts-recipes-scope`, SOP `docs/sop/2026-11-29-workspace-switch-and-drafts-scope.md`; web only, no backend change, no migration; PR number in the PR; **not merged: waits for his typed word**)

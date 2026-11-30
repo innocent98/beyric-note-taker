@@ -1,4 +1,4 @@
-"""Migration 0068: team workspaces share new meetings by default, including the ones made before
+"""Migration 0067: team workspaces share new meetings by default, including the ones made before
 the Workspaces release (their stored `share_new_meetings` was the old default, false).
 
 Runs the real migration on the scratch database, on rows shaped like production's.
@@ -20,14 +20,14 @@ def flag(conn, team_id):
     return one(conn, "select share_new_meetings from teams where id = :t", t=team_id)
 
 
-def test_0068_is_an_ancestor_of_the_only_head(scratch_url):
+def test_0067_is_an_ancestor_of_the_only_head(scratch_url):
     script = ScriptDirectory.from_config(alembic_config(scratch_url))
     heads = script.get_heads()
     assert len(heads) == 1
-    assert "0068" in {rev.revision for rev in script.walk_revisions(base="base", head=heads[0])}
+    assert "0067" in {rev.revision for rev in script.walk_revisions(base="base", head=heads[0])}
 
 
-def test_0068_turns_sharing_on_for_every_team_workspace_and_leaves_personal_ones_alone(scratch_url):
+def test_0067_turns_sharing_on_for_every_team_workspace_and_leaves_personal_ones_alone(scratch_url):
     cfg = alembic_config(scratch_url)
     command.upgrade(cfg, "0066")
     engine = create_engine(scratch_url)
@@ -54,7 +54,7 @@ def test_0068_turns_sharing_on_for_every_team_workspace_and_leaves_personal_ones
             True,
         ]
 
-    command.upgrade(cfg, "0068")
+    command.upgrade(cfg, "0067")
     with engine.connect() as conn:
         assert flag(conn, stale) is True
         assert flag(conn, on) is True

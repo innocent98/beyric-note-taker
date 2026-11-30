@@ -12,23 +12,25 @@ birth rule ignores the flag there and it stays false). The flag stays what it is
 owner or admin can press on the Team screen.
 
 Honest limit: the database does not record WHY a flag is false, so a team whose owner switched it
-off on purpose after the release is switched back on too. The Team screen shows the switch; they
-press it again.
+off on purpose after the release is switched back on too (accepted by the owner: production has two
+team workspaces, both his). The Team screen shows the switch; they press it again.
+
+No meeting that already has notes is touched. One still being processed when this is deployed (its
+notes are not written yet) gets shared by `teams.apply_share_default` when its notes land, if its
+recorder is an owner or admin of a team switched on here.
 
 No meeting is touched: only the default for meetings made from now on changes. Meetings already
 recorded and still private stay private (the recorder shares each from its page).
 
 Downgrade does nothing: the previous values are not kept and cannot be told apart.
 
-Revision ID: 0068
+Revision ID: 0067
 Revises: 0066
 """
 
 from alembic import op
 
-revision = "0068"
-# 0067 (default templates) is added by another change that is not on main yet. Whichever of the two
-# merges second changes this one line to chain onto the other, so the history keeps one head.
+revision = "0067"
 down_revision = "0066"
 branch_labels = None
 depends_on = None

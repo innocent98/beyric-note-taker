@@ -21,11 +21,11 @@ export function autoShareErrorMessage(caught: unknown): string {
 }
 
 // LEAD-DESIGNED, not in the designer's file (owner's request 2026-11-14, multi-team stage 3; for the
-// designer to review): "Share my new meetings with", the per-person auto-share team of stage 2b
+// designer to review): "Share my own new meetings with", the per-person auto-share team of stage 2b
 // (GET and PUT /api/settings/auto-share). Built from the Settings language card: a title, one line, one
 // select, saved at once and answered with a toast. Shown only while the server's multi-team switch is on.
 //
-// How it meets the team-wide switch on the Team screen ("Share new meetings with the team", owners and
+// How it meets the team-wide switch on the Team screen ("Share everyone's new meetings with the team", owners and
 // admins): a person who chose a team here is shared to THAT team, whatever their role in it, and the
 // team-wide switch no longer applies to their meetings (`teams.apply_share_default`); with "No team" the
 // team-wide switch applies as before. The card says so in one line.
@@ -60,7 +60,7 @@ export function SettingsAutoShare({ initial, teams }: { initial: number | null; 
     <section className="card pl-language" aria-labelledby="set-auto-share">
       <div className="pl-language-text">
         <h2 id="set-auto-share" className="set-title">
-          Share my new meetings with
+          Share my own new meetings with
         </h2>
         <p className="set-sub">
           New meetings are shared with this team when their notes are ready. Never when the bot joins, and never again
@@ -71,15 +71,16 @@ export function SettingsAutoShare({ initial, teams }: { initial: number | null; 
           here: after that, those meetings are shared with the team too and move into its workspace.
         </p>
         <p className="set-sub">
-          This is your choice for your own meetings. It is used instead of the team-wide &quot;Share new meetings with the
-          team&quot; switch on the Team screen; with &quot;No team&quot; that switch applies as before.
+          This is your personal rule, for the meetings you record. It is used instead of the team switch &quot;Share
+          everyone&apos;s new meetings with the team&quot; (on the Team screen, for owners and admins); with &quot;No
+          team&quot; that team switch applies to your meetings as before.
         </p>
       </div>
       <div className="pl-language-control">
         {options.length > 0 ? (
           <select
             className="select pl-s36"
-            aria-label="Share my new meetings with"
+            aria-label="Share my own new meetings with"
             value={value === null ? NO_TEAM : String(value)}
             onChange={(event) => void change(event.target.value)}
           >

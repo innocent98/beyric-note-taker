@@ -679,7 +679,7 @@ After the recorder presses Stop sharing (the existing `DELETE /api/meetings/{id}
 
 ## 14. A meeting recorded in a team workspace is shared by default (`kept_private`, the sharing card, the Share notes list)
 
-**What it is, in the FE's terms.** A meeting recorded in a **team** workspace (pasted link, Send now or the calendar auto-join, by an owner, an admin or a plain member alike) is shared with that team from the moment it is made, so every member can read it with no step afterwards. The recorder's **Keep private** on the meeting page is the one exception for that meeting (it is the existing `DELETE /api/meetings/{id}/share`). A meeting recorded in the **Personal** workspace stays private. Migration `0068` switches the team default on for the teams made before the Workspaces release (their stored `share_new_meetings` was false, so their meetings were born private: the owner of such a team saw "private to me" with three members in it). The Team screen keeps the switch as an off switch.
+**What it is, in the FE's terms.** A meeting recorded in a **team** workspace (pasted link, Send now or the calendar auto-join, by an owner, an admin or a plain member alike) is shared with that team from the moment it is made, so every member can read it with no step afterwards. The recorder's **Keep private** on the meeting page is the one exception for that meeting (it is the existing `DELETE /api/meetings/{id}/share`). A meeting recorded in the **Personal** workspace stays private. Migration `0067` switches the team default on for the teams made before the Workspaces release (their stored `share_new_meetings` was false, so their meetings were born private: the owner of such a team saw "private to me" with three members in it). The Team screen keeps the switch as an off switch.
 
 ### The one new field
 
@@ -807,7 +807,7 @@ A person who is not in that team gets **404**, body `{"error": {"code": "not_fou
 - **Meeting page, sharing card, meeting in a team workspace** (`workspace.is_personal` false, recorder, `can_share`): if `shared_with_team`, the title is "Shared with <team.name>" and the button is **Keep private**; if not, the title is "Private to you", the sentence says whether the recorder kept it private (`kept_private`) or simply that nobody in <workspace.name> can see it yet, and the button is **Share with <workspace.name>** (`POST .../share` with `team_id = workspace.id`). Do not offer a team picker there: a meeting is shared with the team it lives in. The Personal workspace keeps the old "Share with a team" card.
 - **Keep private is not undone silently.** It makes the meeting unreadable to the team at once and the tasks go back to the recorder (the existing unshare text stays under the button).
 - **Share notes dialog:** when the meeting is shared with its workspace's team, list that team's other members (name and email, `is_you` excluded) with Select all and a field for someone outside the team; send to the ticked people only. When the meeting is private, list no one: the people named in the meeting and the outside-address field only.
-- **Team screen switch** "Share new meetings with the team": the text says what On and Off mean for new meetings and that meetings already recorded do not change.
+- **Team screen switch** "Share everyone's new meetings with the team" (the person's own rule in Settings is now titled "Share my own new meetings with"; the card hint says which is which): the text says what On and Off mean for new meetings and that meetings already recorded do not change.
 - **Meetings already recorded** and still private stay private (no migration touches a meeting): each recorder shares them from the page with one click (**Share with <team>**). A one-click "share all my private meetings" is not built.
 
 ### Verification (section 14)
@@ -815,7 +815,7 @@ A person who is not in that team gets **404**, body `{"error": {"code": "not_fou
 | Behaviour | Status |
 |---|---|
 | Pre-release team (flag false) before the fix: every role, both creation paths, born private | verified live (reproduction run before the change; the same script after the change is captures 10 to 32) |
-| After `0068`: every role and both creation paths are born shared; personal workspace private | verified live (captures 10 to 34, `table.json`) |
+| After `0067`: every role and both creation paths are born shared; personal workspace private | verified live (captures 10 to 34, `table.json`) |
 | Keep private, share again, teammate and admin views | verified live (35 to 39) |
 | Members list for a member and for an outsider (404) | verified live (40 to 42) |
 | The calendar auto-join | **stood in for**: `placement.place_bot` called with the exact request `join_runner._place` builds; no calendar, no scheduler |
