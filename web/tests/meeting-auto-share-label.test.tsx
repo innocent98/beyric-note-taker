@@ -41,7 +41,8 @@ describe("a meeting the auto-share rule shared", () => {
     show(m);
     expect(screen.getByRole("heading", { name: "Shared with Platform team" })).toBeTruthy();
     expect(document.body.textContent).toContain("Shared with Platform team by your auto-share rule.");
-    expect(screen.getByRole("button", { name: "Stop sharing" })).toBeTruthy(); // the existing unshare
+    // Filed in the team's workspace now, so the card is the workspace one: Keep private is the existing unshare.
+    expect(screen.getByRole("button", { name: "Keep private" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings");
   });
 });

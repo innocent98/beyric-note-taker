@@ -60,6 +60,10 @@ function withDetailDefaults<T>(body: T): T {
   if (body && typeof body === "object" && "notes_html" in body && !("shared_by_auto_share" in body)) {
     Object.assign(body, { shared_by_auto_share: false });
   }
+  // Captures made before the team-default fix lack `kept_private`: nobody pressed Keep private.
+  if (body && typeof body === "object" && "notes_html" in body && !("kept_private" in body)) {
+    Object.assign(body, { kept_private: false });
+  }
   // Captures made before Tasks lack `tasks` and `tasks_count`, which the API now always sends.
   if (body && typeof body === "object" && "notes_html" in body && !("tasks" in body)) {
     Object.assign(body, { tasks: [], tasks_count: 0 });
@@ -305,6 +309,13 @@ export function teamsCapture(file: string): { as: string; request: { method: str
 }
 export function teamsBody<T>(file: string): T {
   return teamsCapture(file).response.body as T;
+}
+
+// A capture from the running API for "a meeting recorded in a team workspace is shared by default"
+// (docs/fe-captures/team-meetings-shared/<file>, `python scripts/capture_team_meetings_shared.py`).
+export function sharedDefaultBody<T>(file: string): T {
+  const body = JSON.parse(read(join(REPO, "docs/fe-captures/team-meetings-shared", file))).response.body;
+  return body as T;
 }
 
 // A capture from the running API for the workspaces foundation (docs/fe-captures/workspaces/<file>, `python

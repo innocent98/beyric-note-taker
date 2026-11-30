@@ -3,6 +3,15 @@
 
 ## Status snapshot (2026-11-13 addendum below; 2026-11-10, 00:15 WAT, reconciled against `main` at `176387e`; the 2026-11-07 detail below is history)
 
+**Addendum 2026-11-30: owner report "private to me" on a meeting held in his team workspace** (branch `fix/team-meetings-shared-by-default`, SOP `docs/sop/2026-11-30-team-meetings-shared-by-default.md`, migration `0067`, FE guide `docs/fe-integration-guide-workspaces.md` section 14; PR #290; **contains a migration that changes production data: needs an Opus review; not merged: waits for his typed word**)
+- [x] Reproduced live first (scratch Postgres, production-shaped rows): cause is the stale `share_new_meetings=false` stored on teams made before the release, for every role and both creation paths; `birth_share_team_id` runs on every path
+- [x] Migration `0067` switches the team default on for every non-personal team (1 team changed in the rehearsal; production count to be read before deploying); personal stays private; Keep private still wins
+- [x] Sharing card in a team workspace: "Shared with <team>" + Keep private, or "Private to you" + Share with <team>; additive `kept_private` on the meeting detail
+- [x] Share notes dialog lists the workspace team's members (name, email, Select all) plus an outside-email field; sends to the ticked people only; a private meeting lists no one; members of other teams are never listed (404 captured)
+- [x] Team switch wording and the privacy page phrase updated (the latter for lawyer review); 42 live captures
+- [ ] CI green on the pushed head, Opus review of `0067`, then his typed "merge #N"; this PR merges first, the default-templates PR re-chains onto `0067` as `0068`
+- [ ] Follow-up: "Share all my private meetings in this workspace" for meetings recorded before the fix (not built)
+
 **Addendum 2026-11-29: owner report "I switched workspace and still see the other workspace's document and recipe"** (branch `fix/workspace-drafts-recipes-scope`, SOP `docs/sop/2026-11-29-workspace-switch-and-drafts-scope.md`; web only, no backend change, no migration; PR number in the PR; **not merged: waits for his typed word**)
 - [x] Reproduced live (scratch Postgres, real API, Next dev; `scripts/dev_workspace_stack.py` + `scripts/dev_workspace_flow.py`; one person, personal + two team workspaces). Backend and #286 scoping are correct on every list (Mine, Shared with me, `?meeting_id=`, recipes, brief)
 - [x] Real leak 1: choosing a workspace on a draft, meeting or series page reloaded that page (the old workspace's) and the sync moved the tab back; now opens the new workspace's Documents / Meetings (`planSwitch`)
@@ -13,7 +22,7 @@
 - [ ] CI green on the pushed head, then his typed "merge #N"
 - [ ] Follow-ups: the Make dialog's Team select says the chosen team's brief is used but a one-meeting draft uses the meeting's workspace; series pages have no workspace sync; "In My team" wording for the personal workspace
 
-**Addendum 2026-11-25: auto-share rule made visible** (branch `feature/auto-share-visible-label`, SOP `docs/sop/2026-11-25-auto-share-visible-label.md`, migration `0066`, FE guide `docs/fe-integration-guide-workspaces.md` section 13; PR number below once open; **not merged: waits for his typed word**)
+**Addendum 2026-11-25: auto-share rule made visible** (branch `feature/auto-share-visible-label`, SOP `docs/sop/2026-11-25-auto-share-visible-label.md`, migration `0066`, FE guide `docs/fe-integration-guide-workspaces.md` section 13; PR #290; **not merged: waits for his typed word**)
 - [x] Settings card says the rule also applies to meetings recorded in the Personal workspace (they are shared with the team and move into its workspace)
 - [x] Meeting page says "Shared with <team> by your auto-share rule" (with the existing Stop sharing and a Settings link) for the recorder; additive `shared_by_auto_share` on the meeting detail from a new `meetings.shared_by_auto_rule` flag (set by the rule, reset by every other share write); who the rule shares with is unchanged
 - [x] Backend, migration round trip and web tests; 17 live captures (`docs/fe-captures/workspaces/auto-share-*.json`); the notes step in the capture is a stand-in

@@ -647,9 +647,11 @@ def apply_share_default(session: Session, meeting: Meeting) -> None:
     for a rewrite, so a calendar rule of "all meetings" cannot publish a call by itself and an
     owner's "unshare" stays unshared.
 
-    Only the meetings of the team's owner and admins are covered: an admin switching the default
-    on must not publish a member's calls; a member shares their own with the switch on the
-    meeting page.
+    The workspace switch is mostly applied earlier, when the meeting is made (`birth_share_team_id`:
+    every recorder, owner, admin or member). This later read is the safety net for an owner's or
+    admin's meeting made while the switch was off (or before migration 0067 switched it on) whose
+    notes are written afterwards; a member's is not covered here, so a switch turned on cannot
+    publish a member's meeting already in flight: they share it from the meeting page.
 
     A person who chose one team for their new meetings (`auto_share_team`, at most one) is shared
     to THAT team, whatever their role in it: it is their own choice for their own meetings. It

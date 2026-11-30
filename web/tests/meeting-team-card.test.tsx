@@ -5,7 +5,7 @@ import { MeetingView } from "@/components/app/meeting-view";
 import { FORMER_MEMBER, MOVE_WARNING, teamActionMessage } from "@/components/app/meeting-team-card";
 import { ApiError } from "@/lib/api/client";
 import type { Meeting, TeamList, Template } from "@/lib/api/types";
-import { teamsBody } from "./helpers";
+import { sharedDefaultBody, teamsBody } from "./helpers";
 
 // The meeting page's team card (lead-designed): share to a team, Move with its confirmation in his exact
 // words, Move back, "Former member". Every meeting is a real body from capture (docs/fe-captures/teams/),
@@ -261,5 +261,49 @@ describe("with the switch off", () => {
   it("shows no Recorded by label for a meeting the person did not record, only Shared by", () => {
     withSize({ ...detail(SHARED), shared_by: "Dan Okoro", can_share: false });
     expect(document.querySelector(".details")?.textContent).toContain("Shared byDan Okoro");
+  });
+});
+
+// A meeting recorded in a team workspace (captures of docs/fe-captures/team-meetings-shared/): the card says
+// what is true, not "share with a team" as an extra step. Luran Team is the workspace, id 5.
+describe("a meeting recorded in a team workspace", () => {
+  const luran = { ...teams[0], id: 5, name: "Luran Team", is_personal: false };
+  const inLuran = (m: Meeting) => render(<MeetingView initial={m} templates={templates} teams={[luran]} />);
+  const BORN_SHARED = "11-luran-ada-web-detail.json";
+  const KEPT_PRIVATE = "36-luran-kept-private-detail.json";
+  const TEAMMATE = "39-luran-teammate-detail.json";
+
+  it("born shared says so, in plain words, with Keep private as the way out", async () => {
+    mocks.unshare.mockResolvedValue(sharedDefaultBody<Meeting>(KEPT_PRIVATE));
+    inLuran(sharedDefaultBody<Meeting>(BORN_SHARED));
+    expect(screen.getByRole("heading", { level: 2, name: "Shared with Luran Team" })).toBeTruthy();
+    expect(document.body.textContent).toContain("Everyone in Luran Team can read these notes, the transcript and the tasks.");
+    expect(screen.queryByRole("heading", { name: "Share with a team" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Team" })).toBeNull(); // nothing to choose: it is this workspace's
+    fireEvent.click(screen.getByRole("button", { name: "Keep private" }));
+    await waitFor(() => expect(mocks.unshare).toHaveBeenCalledWith(sharedDefaultBody<Meeting>(BORN_SHARED).id));
+    expect(await screen.findByRole("heading", { level: 2, name: "Private to you" })).toBeTruthy();
+  });
+
+  it("kept private says so and offers Share with the workspace's team in one click", async () => {
+    const kept = sharedDefaultBody<Meeting>(KEPT_PRIVATE);
+    mocks.share.mockResolvedValue(sharedDefaultBody<Meeting>(BORN_SHARED));
+    inLuran(kept);
+    expect(screen.getByRole("heading", { level: 2, name: "Private to you" })).toBeTruthy();
+    expect(document.body.textContent).toContain("You kept this meeting private. Nobody in Luran Team can read it.");
+    fireEvent.click(screen.getByRole("button", { name: "Share with Luran Team" }));
+    await waitFor(() => expect(mocks.share).toHaveBeenCalledWith(kept.id, 5)); // this workspace's team, no picking
+    expect(await screen.findByRole("heading", { level: 2, name: "Shared with Luran Team" })).toBeTruthy();
+  });
+
+  it("private without having been kept private says nobody in the team can see it yet", () => {
+    inLuran({ ...sharedDefaultBody<Meeting>(KEPT_PRIVATE), kept_private: false });
+    expect(document.body.textContent).toContain("Only you can read this meeting. Nobody in Luran Team can see it yet.");
+  });
+
+  it("a teammate reading it has no sharing card to press", () => {
+    inLuran(sharedDefaultBody<Meeting>(TEAMMATE));
+    expect(screen.queryByRole("button", { name: "Keep private" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Share with/ })).toBeNull();
   });
 });

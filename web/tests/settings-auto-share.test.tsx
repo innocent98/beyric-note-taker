@@ -22,7 +22,7 @@ beforeEach(() => {
   cleanup();
   mocks.set.mockReset();
 });
-const select = () => screen.getByRole("combobox", { name: "Share my new meetings with" }) as HTMLSelectElement;
+const select = () => screen.getByRole("combobox", { name: "Share my own new meetings with" }) as HTMLSelectElement;
 
 describe("the card", () => {
   it("lists No team and every non-personal team, never the personal space, with the saved choice selected", () => {
@@ -41,7 +41,7 @@ describe("the card", () => {
 
   it("says in one place how it meets the team-wide switch, and that the choice is the person's own", () => {
     render(<SettingsAutoShare initial={null} teams={teams} />);
-    expect(document.body.textContent).toContain("This is your choice for your own meetings. It is used instead of the team-wide");
+    expect(document.body.textContent).toContain("This is your personal rule, for the meetings you record. It is used instead of the team switch");
     expect(document.body.textContent).toContain("Never when the bot joins, and never again for a meeting you unshared.");
   });
 

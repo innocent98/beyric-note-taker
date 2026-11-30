@@ -1,0 +1,192 @@
+[
+  {
+    "workspace": "luran",
+    "role": "owner",
+    "path": "web send bot",
+    "id": 1,
+    "source": "manual",
+    "workspace_team_id": 5,
+    "shared_team_id": 5,
+    "kept_private": false,
+    "shared_with_team": true,
+    "team": {
+      "id": 5,
+      "name": "Luran Team"
+    }
+  },
+  {
+    "workspace": "luran",
+    "role": "owner",
+    "path": "calendar auto-join",
+    "id": 2,
+    "source": "calendar",
+    "workspace_team_id": 5,
+    "shared_team_id": 5,
+    "kept_private": false,
+    "shared_with_team": true,
+    "team": {
+      "id": 5,
+      "name": "Luran Team"
+    }
+  },
+  {
+    "workspace": "luran",
+    "role": "admin",
+    "path": "web send bot",
+    "id": 3,
+    "source": "manual",
+    "workspace_team_id": 5,
+    "shared_team_id": 5,
+    "kept_private": false,
+    "shared_with_team": true,
+    "team": {
+      "id": 5,
+      "name": "Luran Team"
+    }
+  },
+  {
+    "workspace": "luran",
+    "role": "admin",
+    "path": "calendar auto-join",
+    "id": 4,
+    "source": "calendar",
+    "workspace_team_id": 5,
+    "shared_team_id": 5,
+    "kept_private": false,
+    "shared_with_team": true,
+    "team": {
+      "id": 5,
+      "name": "Luran Team"
+    }
+  },
+  {
+    "workspace": "luran",
+    "role": "member",
+    "path": "web send bot",
+    "id": 5,
+    "source": "manual",
+    "workspace_team_id": 5,
+    "shared_team_id": 5,
+    "kept_private": false,
+    "shared_with_team": true,
+    "team": {
+      "id": 5,
+      "name": "Luran Team"
+    }
+  },
+  {
+    "workspace": "luran",
+    "role": "member",
+    "path": "calendar auto-join",
+    "id": 6,
+    "source": "calendar",
+    "workspace_team_id": 5,
+    "shared_team_id": 5,
+    "kept_private": false,
+    "shared_with_team": true,
+    "team": {
+      "id": 5,
+      "name": "Luran Team"
+    }
+  },
+  {
+    "workspace": "class",
+    "role": "owner",
+    "path": "web send bot",
+    "id": 7,
+    "source": "manual",
+    "workspace_team_id": 6,
+    "shared_team_id": 6,
+    "kept_private": false,
+    "shared_with_team": true,
+    "team": {
+      "id": 6,
+      "name": "Class Team"
+    }
+  },
+  {
+    "workspace": "class",
+    "role": "owner",
+    "path": "calendar auto-join",
+    "id": 8,
+    "source": "calendar",
+    "workspace_team_id": 6,
+    "shared_team_id": 6,
+    "kept_private": false,
+    "shared_with_team": true,
+    "team": {
+      "id": 6,
+      "name": "Class Team"
+    }
+  },
+  {
+    "workspace": "class",
+    "role": "admin",
+    "path": "web send bot",
+    "id": 9,
+    "source": "manual",
+    "workspace_team_id": 6,
+    "shared_team_id": 6,
+    "kept_private": false,
+    "shared_with_team": true,
+    "team": {
+      "id": 6,
+      "name": "Class Team"
+    }
+  },
+  {
+    "workspace": "class",
+    "role": "admin",
+    "path": "calendar auto-join",
+    "id": 10,
+    "source": "calendar",
+    "workspace_team_id": 6,
+    "shared_team_id": 6,
+    "kept_private": false,
+    "shared_with_team": true,
+    "team": {
+      "id": 6,
+      "name": "Class Team"
+    }
+  },
+  {
+    "workspace": "class",
+    "role": "member",
+    "path": "web send bot",
+    "id": 11,
+    "source": "manual",
+    "workspace_team_id": 6,
+    "shared_team_id": 6,
+    "kept_private": false,
+    "shared_with_team": true,
+    "team": {
+      "id": 6,
+      "name": "Class Team"
+    }
+  },
+  {
+    "workspace": "class",
+    "role": "member",
+    "path": "calendar auto-join",
+    "id": 12,
+    "source": "calendar",
+    "workspace_team_id": 6,
+    "shared_team_id": 6,
+    "kept_private": false,
+    "shared_with_team": true,
+    "team": {
+      "id": 6,
+      "name": "Class Team"
+    }
+  },
+  {
+    "workspace": "personal",
+    "role": "owner",
+    "path": "web send bot",
+    "id": 13,
+    "source": "manual",
+    "workspace_team_id": 1,
+    "shared_team_id": null,
+    "kept_private": false
+  }
+]

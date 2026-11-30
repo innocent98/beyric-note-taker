@@ -481,8 +481,11 @@ class Team(Base):
     # `class` changes wording only (Class, Students, Lecturer; workspaces design, section 6).
     kind: Mapped[str] = mapped_column(String(8), default="team", server_default="team")
     timezone: Mapped[str] = mapped_column(String(64), default="UTC", server_default="UTC")
-    # The team default for "Share with team" (spec 8.2): off. Read when a meeting's notes are first
-    # written (`teams.apply_share_default`), never when the bot joins, and never copied anywhere.
+    # The workspace switch "Share new meetings with the team" (decision D4): on, a meeting recorded
+    # in this workspace is born shared with it (`teams.birth_share_team_id`, whoever recorded it),
+    # and an owner's or admin's meeting still without notes is shared when its notes first land
+    # (`teams.apply_share_default`). New teams start on; migration 0067 switched every team
+    # workspace on. A personal workspace never shares, whatever this says. Never copied anywhere.
     share_new_meetings: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=sa.false()
     )

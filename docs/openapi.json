@@ -3236,6 +3236,11 @@
             ],
             "title": "Join Retry At"
           },
+          "kept_private": {
+            "default": false,
+            "title": "Kept Private",
+            "type": "boolean"
+          },
           "max_join_attempts": {
             "title": "Max Join Attempts",
             "type": "integer"

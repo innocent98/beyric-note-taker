@@ -140,7 +140,7 @@ describe("the Team screen", () => {
   it("has the Share new meetings switch (lead-designed) for owners and admins, off by default", async () => {
     mocks.update.mockResolvedValue({ ...team, share_new_meetings: true });
     render(<TeamView initialTeam={team} initialMembers={list} />);
-    const toggle = screen.getByRole("switch", { name: "Share new meetings with the team" });
+    const toggle = screen.getByRole("switch", { name: "Share everyone's new meetings with the team" });
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     await userEvent.click(toggle);
     expect(mocks.update).toHaveBeenCalledWith({ share_new_meetings: true });
@@ -275,12 +275,12 @@ describe("with several teams (the switch is on)", () => {
     expect(screen.queryByText(/This is your personal space\./)).toBeNull();
   });
 
-  it("the team-wide share switch says that a person's own choice in Settings wins (only with the switch on)", () => {
+  it("the team-wide share switch says where a person's own rule is (only with multi-team on)", () => {
     const { unmount } = render(<TeamView initialTeam={platform} initialMembers={solo} multiTeam />);
-    expect(screen.getByText(/Someone who chose a team under Settings, Share my new meetings with, follows that choice instead\./)).toBeTruthy();
+    expect(screen.getByText(/Your own rule, for the meetings you record, is under Settings, Share my own new meetings with\./)).toBeTruthy();
     unmount();
     render(<TeamView initialTeam={platform} initialMembers={solo} />);
-    expect(screen.queryByText(/Share my new meetings with/)).toBeNull();
+    expect(screen.queryByText(/Share my own new meetings with/)).toBeNull();
   });
 
   it("with the switch off the team of one is exactly as before, personal or not", () => {

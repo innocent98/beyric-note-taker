@@ -777,6 +777,7 @@ export function MeetingView({
           title={m.title}
           participants={m.participants}
           members={members}
+          teamName={m.shared_with_team && m.team && m.workspace && !m.workspace.is_personal ? m.team.name : null}
           hasTranscript={Boolean(m.transcript)}
           language={translation.shown}
           onClose={() => setShareOpen(false)}
