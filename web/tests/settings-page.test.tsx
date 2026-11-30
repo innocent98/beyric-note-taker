@@ -352,9 +352,9 @@ describe("Share my new meetings with (multi-team)", () => {
     state.teams = { teams };
     state.autoShare = 4;
     const html = await render();
-    expect(html).toContain("Share my new meetings with");
+    expect(html).toContain("Share my own new meetings with");
     expect(html).toMatch(/<option value="4" selected="">Platform team<\/option>/);
     state.teams = null;
-    expect(await render()).not.toContain("Share my new meetings with");
+    expect(await render()).not.toContain("Share my own new meetings with");
   });
 });

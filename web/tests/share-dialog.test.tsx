@@ -8,7 +8,7 @@ import { ShareDialog, emailOf, sentToast } from "@/components/app/share-dialog";
 import { UnsubscribeForm } from "@/components/auth/unsubscribe-form";
 import { ApiError } from "@/lib/api/client";
 import type { Meeting, Share, ShareCreated, TeamMember, Template } from "@/lib/api/types";
-import { captured, shareBody, shareCapture } from "./helpers";
+import { captured, shareBody, shareCapture, sharedDefaultBody } from "./helpers";
 
 // Fed the bodies captured from the running API (docs/fe-captures/share/, cited in
 // docs/fe-integration-guide-share.md): the 202 answers, the list, the refusals.
@@ -278,5 +278,71 @@ describe("the unsubscribe page", () => {
     render(<UnsubscribeForm />);
     expect(screen.getByText("This link does not work")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Stop these emails" })).toBeNull();
+  });
+});
+
+// A meeting recorded in a team workspace is shared with that team: the dialog lists the team's people (names
+// and emails come from the team), with Select all, and an outside address is typed in its own field. Only
+// the ticked people are sent to (docs/fe-captures/team-meetings-shared/, the members of Luran Team).
+describe("the Share dialog for a meeting shared with a team", () => {
+  const roster = shareRoster();
+  function shareRoster(): TeamMember[] {
+    const rows = sharedDefaultBody<{ members: TeamMember[] }>("41-members-luran-as-ada.json").members;
+    return rows;
+  }
+  const others = roster.filter((m) => !m.is_you);
+
+  it("lists the team's other members with name and email, none ticked, and the sender not at all", () => {
+    open({ participants: [], members: roster, teamName: "Luran Team" });
+    const list = screen.getByRole("list", { name: "Members of Luran Team" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(others.length);
+    for (const m of others) {
+      expect(within(list).getByText(m.name)).toBeTruthy();
+      expect(within(list).getByText(m.email)).toBeTruthy();
+      expect((screen.getByRole("checkbox", { name: `Send to ${m.name}` }) as HTMLInputElement).checked).toBe(false);
+    }
+    expect(screen.queryByRole("checkbox", { name: `Send to ${roster.find((m) => m.is_you)!.name}` })).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Choose at least one recipient");
+  });
+
+  it("Select all ticks everyone, Clear all unticks, and the notes go to the ticked people only", async () => {
+    mocks.create.mockResolvedValue(created);
+    open({ participants: [], members: roster, teamName: "Luran Team" });
+    await userEvent.click(screen.getByRole("button", { name: "Select all" }));
+    expect(screen.getByRole("status").textContent).toBe(`${others.length} recipients`);
+    expect(screen.getByRole("button", { name: "Clear all" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("checkbox", { name: `Send to ${others[0].name}` }));
+    await userEvent.click(screen.getByRole("button", { name: "Send notes" }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+    const sent = mocks.create.mock.calls[0][1].recipients;
+    expect(sent).toEqual(others.slice(1).map((m) => ({ email: m.email, name: m.name })));
+  });
+
+  it("an outside address is typed in its own field and sent with the ticked members", async () => {
+    mocks.create.mockResolvedValue(created);
+    open({ participants: [], members: roster, teamName: "Luran Team" });
+    await userEvent.click(screen.getByRole("checkbox", { name: `Send to ${others[0].name}` }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Someone outside the team" }), "client@example.test{enter}");
+    await userEvent.click(screen.getByRole("button", { name: "Send notes" }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+    expect(mocks.create.mock.calls[0][1].recipients).toEqual([
+      { email: others[0].email, name: others[0].name },
+      { email: "client@example.test", name: null },
+    ]);
+  });
+
+  it("a person named in the meeting who is on the team starts ticked, and is not drawn twice", () => {
+    const first = others[0];
+    open({ participants: [first.name, "Kemi Adeyemi"], members: roster, teamName: "Luran Team" });
+    expect((screen.getByRole("checkbox", { name: `Send to ${first.name}` }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getAllByText(first.name)).toHaveLength(1);
+    expect(screen.getByText("Kemi Adeyemi")).toBeTruthy(); // outside the team: still asks for an address
+  });
+
+  it("lists no one for a private meeting (no team name), only the people named in it", () => {
+    open({ participants: ["Kemi Adeyemi"], members: roster, teamName: null });
+    expect(screen.queryByRole("list", { name: /Members of/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Select all" })).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Add other people" })).toBeTruthy();
   });
 });

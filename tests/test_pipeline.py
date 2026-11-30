@@ -3,13 +3,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import OperationalError
 
 from app import audio, pipeline, teams
 from app.bot_provider import BotMeeting, BotProviderError
 from app.config import Settings
-from app.models import AiRun, AppState, Meeting, Template, VocabularyTerm
+from app.models import AiRun, AppState, Meeting, TeamMember, Template, VocabularyTerm
 from app.notes import HEADINGS
 from tests.test_web import owner  # noqa: F401  (fixture used by name)
 
@@ -171,6 +171,35 @@ def test_the_teams_share_default_is_read_when_the_notes_are_written(session, mee
     session.commit()
     run(session, meeting, FakeBot(DONE))
     assert meeting.shared_team_id == team.id
+
+
+def test_a_meeting_in_flight_at_the_flip_is_shared_when_its_notes_land(
+    session, meeting, env, owner
+):
+    """Migration 0067 switches a team workspace on. A meeting made before it (born private, notes
+    not written yet) is shared when its notes land if its recorder is an owner or admin; a plain
+    member's is not (they share it from the meeting page). A meeting that already has notes is
+    never touched by the flip."""
+    team = teams.ensure_team(session, owner)
+    assert team.share_new_meetings is False and meeting.shared_team_id is None  # made before
+    team.share_new_meetings = True  # what 0067 does
+    session.commit()
+    assert meeting.shared_team_id is None  # the flip itself touches no meeting
+    run(session, meeting, FakeBot(DONE))
+    assert meeting.shared_team_id == team.id
+
+
+def test_a_plain_member_meeting_in_flight_at_the_flip_stays_private(session, meeting, env, owner):
+    team = teams.ensure_team(session, owner)
+    team.share_new_meetings = True
+    session.execute(
+        update(TeamMember)
+        .where(TeamMember.team_id == team.id, TeamMember.user_id == owner.id)
+        .values(role="member")
+    )
+    session.commit()
+    run(session, meeting, FakeBot(DONE))
+    assert meeting.shared_team_id is None
 
 
 def test_the_share_default_is_not_read_when_the_bot_joins(session, meeting, env, owner):

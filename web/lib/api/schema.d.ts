@@ -4245,6 +4245,11 @@ export interface components {
             join_attempts: number;
             /** Join Retry At */
             join_retry_at: string | null;
+            /**
+             * Kept Private
+             * @default false
+             */
+            kept_private: boolean;
             /** Max Join Attempts */
             max_join_attempts: number;
             /** Native Id */

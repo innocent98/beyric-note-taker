@@ -1,4 +1,4 @@
-"""Migration 0067: the four default templates in every workspace that has none (seed only).
+"""Migration 0068: the four default templates in every workspace that has none (seed only).
 
 Runs the real migration on the scratch database, on a seeded dataset: a team with none (what
 production's Luran Team was after the cutover), a personal workspace with its own, a team with one
@@ -21,12 +21,12 @@ scratch_url = migrations.scratch_url
 DEFAULT_NAMES = sorted(name for name, _ in accounts.DEFAULT_TEMPLATES)
 
 
-def test_0067_follows_0066_and_is_an_ancestor_of_the_only_head(scratch_url):
+def test_0068_follows_0067_and_is_an_ancestor_of_the_only_head(scratch_url):
     script = ScriptDirectory.from_config(alembic_config(scratch_url))
     heads = script.get_heads()
     assert len(heads) == 1
-    assert script.get_revision("0067").down_revision == "0066"
-    assert "0067" in {rev.revision for rev in script.walk_revisions(base="base", head=heads[0])}
+    assert script.get_revision("0068").down_revision == "0067"
+    assert "0068" in {rev.revision for rev in script.walk_revisions(base="base", head=heads[0])}
 
 
 def live_names(conn, team_id) -> list[str]:
@@ -45,9 +45,9 @@ def snapshot(conn):
     ).all()
 
 
-def test_0067_seeds_only_the_workspaces_with_no_template_and_changes_nothing_else(scratch_url):
+def test_0068_seeds_only_the_workspaces_with_no_template_and_changes_nothing_else(scratch_url):
     cfg = alembic_config(scratch_url)
-    command.upgrade(cfg, "0066")
+    command.upgrade(cfg, "0067")
     engine = create_engine(scratch_url)
     with engine.begin() as conn:
         ada, bob = user(conn, "ada@example.test"), user(conn, "bob@example.test")
@@ -81,7 +81,7 @@ def test_0067_seeds_only_the_workspaces_with_no_template_and_changes_nothing_els
         meetings_before = one(conn, "select count(*) from meetings")
         before = snapshot(conn)
 
-    command.upgrade(cfg, "0067")
+    command.upgrade(cfg, "0068")
 
     with engine.connect() as conn:
         after = snapshot(conn)
@@ -111,7 +111,7 @@ def test_0067_seeds_only_the_workspaces_with_no_template_and_changes_nothing_els
         assert len(seeded) == 4 * 3  # three workspaces were empty
 
     # downgrade is a deliberate no-op; upgrading again adds nothing
-    command.downgrade(cfg, "0066")
+    command.downgrade(cfg, "0067")
     with engine.connect() as conn:
         assert snapshot(conn) == after
     command.upgrade(cfg, "head")

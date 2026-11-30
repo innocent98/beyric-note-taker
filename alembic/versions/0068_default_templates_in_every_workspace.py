@@ -14,19 +14,19 @@ else changes: no meeting, setting or existing template is read or written. Idemp
 adds a name that is not already live in the team (the unique index `uq_templates_team_name`), so
 running it again, or racing the app's own runtime seeding, adds nothing twice.
 
-Downgrade does nothing, on purpose. The rows are ordinary templates, valid under 0066, and there is
+Downgrade does nothing, on purpose. The rows are ordinary templates, valid under 0067, and there is
 no mark telling a seeded one from one a person made or kept (a person may already have edited it or
 written meetings with it); deleting by name could erase real work. The upgrade runs again cleanly.
 
-Revision ID: 0067
-Revises: 0066
+Revision ID: 0068
+Revises: 0067
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0067"
-down_revision = "0066"
+revision = "0068"
+down_revision = "0067"
 branch_labels = None
 depends_on = None
 

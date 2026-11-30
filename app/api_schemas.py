@@ -383,6 +383,11 @@ class MeetingDetail(MeetingSummary):
     # everyone else (a teammate never sees it), for a private or moved meeting, and as soon as the
     # recorder shares, unshares or moves it themselves. Additive: older clients ignore it.
     shared_by_auto_share: bool = False
+    # True for the recorder after they pressed "Keep private" on a meeting recorded in a team
+    # workspace, until they share it again: the card says "You kept this meeting private" and offers
+    # "Share with <team>". False for everyone else and for a meeting that was simply never shared
+    # (a personal workspace, or a team that has switched sharing off). Additive.
+    kept_private: bool = False
     # The recorder of a finished, private or shared meeting may move it to a team they belong to
     # the team's owners and admins may move a team's meeting back to its recorder.
     can_move: bool = False

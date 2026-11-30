@@ -300,7 +300,7 @@ def test_a_workspace_with_templates_is_not_reseeded_by_listing(app, session, cas
     assert [t.id for t in live(session, cast.x.id)] == before
 
 
-def test_the_default_templates_match_migration_0067s_copy():
+def test_the_default_templates_match_migration_0068s_copy():
     import importlib.util
     from pathlib import Path
 
@@ -308,7 +308,7 @@ def test_the_default_templates_match_migration_0067s_copy():
         Path(__file__).parent.parent
         / "alembic"
         / "versions"
-        / "0067_default_templates_in_every_workspace.py"
+        / "0068_default_templates_in_every_workspace.py"
     )
     spec = importlib.util.spec_from_file_location("seed_defaults", path)
     migration = importlib.util.module_from_spec(spec)

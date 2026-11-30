@@ -664,7 +664,7 @@ After the recorder presses Stop sharing (the existing `DELETE /api/meetings/{id}
 ### UX consequences the FE must surface
 
 - **Settings, "Share my new meetings with":** must say the choice also applies to meetings recorded in the Personal workspace, and that they move into the team's workspace.
-- **Meeting page, team card:** when `shared_with_team && shared_by_auto_share`, say "Shared with <team.name> by your auto-share rule", keep the existing Stop sharing button, and link to Settings to change the rule. Never show it to anyone but the recorder (the API already sends false to others).
+- **Meeting page, team card:** when `shared_with_team && shared_by_auto_share`, say "Shared with <team.name> by your auto-share rule", keep the existing unshare button (it reads **Keep private** in a team workspace, **Stop sharing** on the Personal card; see section 14), and link to Settings to change the rule. Never show it to anyone but the recorder (the API already sends false to others).
 - Stop sharing keeps the meeting where it is (still filed in the team's workspace, private to its recorder) and the rule never shares it again; that is the existing "keep private" behaviour (capture 14).
 
 ### Verification (section 13)
@@ -677,12 +677,157 @@ After the recorder presses Stop sharing (the existing `DELETE /api/meetings/{id}
 | The notes step | **stood in for**: the capture writes a ready meeting and calls `teams.apply_share_default`, the one line the pipeline calls (`app/pipeline.py`); no model ran |
 | Rule naming the workspace the meeting is recorded in; team deleted or left | by tests only (`tests/test_auto_share_label.py`), not captured |
 
+## 14. A meeting recorded in a team workspace is shared by default (`kept_private`, the sharing card, the Share notes list)
 
-## 14. Default templates: every workspace has the four, and a meeting never needs a template named
+**What it is, in the FE's terms.** A meeting recorded in a **team** workspace (pasted link, Send now or the calendar auto-join, by an owner, an admin or a plain member alike) is shared with that team from the moment it is made, so every member can read it with no step afterwards. The recorder's **Keep private** on the meeting page is the one exception for that meeting (it is the existing `DELETE /api/meetings/{id}/share`). A meeting recorded in the **Personal** workspace stays private. Migration `0067` switches the team default on for the teams made before the Workspaces release (their stored `share_new_meetings` was false, so their meetings were born private: the owner of such a team saw "private to me" with three members in it). The Team screen keeps the switch as an off switch.
+
+### The one new field
+
+`MeetingDetail.kept_private: bool` (additive, default false): true **for the recorder only**, after they pressed Keep private, until they share the meeting again. A teammate always gets false. A meeting that was merely never shared (personal workspace, or a team that turned sharing off) is also false: say "Private to you" and **do not** say "you kept it private".
+
+### Real responses (trimmed to the sharing fields; every value is verbatim from `docs/fe-captures/team-meetings-shared/`)
+
+Born in Luran Team (a team made before the release), recorded from the web by the owner (capture 11); the calendar path and the admin and member recorders give the same sharing fields (captures 12 to 20 and 24 to 32, all `shared_with_team: true`):
+
+```json
+{
+  "id": 1,
+  "status": "ready",
+  "workspace_team_id": 5,
+  "workspace": {
+    "id": 5,
+    "name": "Luran Team",
+    "is_personal": false,
+    "kind": "team"
+  },
+  "shared_with_team": true,
+  "can_share": true,
+  "shared_by": null,
+  "team": {
+    "id": 5,
+    "name": "Luran Team"
+  },
+  "owned_by_team": false,
+  "shared_by_auto_share": false,
+  "kept_private": false,
+  "can_move": true
+}
+```
+
+After the recorder presses Keep private (`DELETE /api/meetings/1/share`, answer 200, capture 35; read again in capture 36):
+
+```json
+{
+  "id": 1,
+  "status": "ready",
+  "workspace_team_id": 5,
+  "workspace": {
+    "id": 5,
+    "name": "Luran Team",
+    "is_personal": false,
+    "kind": "team"
+  },
+  "shared_with_team": false,
+  "can_share": true,
+  "shared_by": null,
+  "team": null,
+  "owned_by_team": false,
+  "shared_by_auto_share": false,
+  "kept_private": true,
+  "can_move": true
+}
+```
+
+The same meeting read by an admin of the same team while it is kept private (capture 37) is **404**, body `{"error": {"code": "not_found", "message": "No such meeting"}}`: a private meeting is the recorder's alone.
+
+Shared again by `POST /api/meetings/1/share` with `{"team_id": 5}` (capture 38), then read by a teammate (capture 39). The teammate has `can_share: false`, `can_move: false`, `kept_private: false`, and `shared_by` names the recorder:
+
+```json
+{
+  "id": 1,
+  "status": "ready",
+  "workspace_team_id": 5,
+  "workspace": {
+    "id": 5,
+    "name": "Luran Team",
+    "is_personal": false,
+    "kind": "team"
+  },
+  "shared_with_team": true,
+  "can_share": false,
+  "shared_by": "Ada Example",
+  "team": {
+    "id": 5,
+    "name": "Luran Team"
+  },
+  "owned_by_team": false,
+  "shared_by_auto_share": false,
+  "kept_private": false,
+  "can_move": false
+}
+```
+
+### The Share notes list (no new endpoint)
+
+The dialog lists the people of the meeting's own workspace from `GET /api/team/members` with `X-Team-Id: <meeting.workspace.id>` (the same call the Team screen uses; captures 41, 40). Any member, not only managers, may read it. Trimmed to the fields the dialog uses:
+
+```json
+[
+  {
+    "user_id": 1,
+    "name": "Ada Example",
+    "email": "owner@example.test",
+    "role": "owner",
+    "is_you": true,
+    "aliases": []
+  },
+  {
+    "user_id": 2,
+    "name": "Pat Example",
+    "email": "pat@example.test",
+    "role": "admin",
+    "is_you": false,
+    "aliases": []
+  },
+  {
+    "user_id": 3,
+    "name": "Quinn Example",
+    "email": "quinn@example.test",
+    "role": "member",
+    "is_you": false,
+    "aliases": []
+  }
+]
+```
+
+A person who is not in that team gets **404**, body `{"error": {"code": "not_found", "message": "No such team."}}` (capture 42): never another team's people.
+
+### UX consequences the FE must surface
+
+- **Meeting page, sharing card, meeting in a team workspace** (`workspace.is_personal` false, recorder, `can_share`): if `shared_with_team`, the title is "Shared with <team.name>" and the button is **Keep private**; if not, the title is "Private to you", the sentence says whether the recorder kept it private (`kept_private`) or simply that nobody in <workspace.name> can see it yet, and the button is **Share with <workspace.name>** (`POST .../share` with `team_id = workspace.id`). Do not offer a team picker there: a meeting is shared with the team it lives in. The Personal workspace keeps the old "Share with a team" card.
+- **Keep private is not undone silently.** It makes the meeting unreadable to the team at once and the tasks go back to the recorder (the existing unshare text stays under the button).
+- **Share notes dialog:** when the meeting is shared with its workspace's team, list that team's other members (name and email, `is_you` excluded) with Select all and a field for someone outside the team; send to the ticked people only. When the meeting is private, list no one: the people named in the meeting and the outside-address field only.
+- **Team screen switch** "Share everyone's new meetings with the team" (the person's own rule in Settings is now titled "Share my own new meetings with"; the card hint says which is which): the text says what On and Off mean for new meetings and that meetings already recorded do not change.
+- **Meetings already recorded** and still private stay private (no migration touches a meeting): each recorder shares them from the page with one click (**Share with <team>**). A one-click "share all my private meetings" is not built.
+
+### Verification (section 14)
+
+| Behaviour | Status |
+|---|---|
+| Pre-release team (flag false) before the fix: every role, both creation paths, born private | verified live (reproduction run before the change; the same script after the change is captures 10 to 32) |
+| After `0067`: every role and both creation paths are born shared; personal workspace private | verified live (captures 10 to 34, `table.json`) |
+| Keep private, share again, teammate and admin views | verified live (35 to 39) |
+| Members list for a member and for an outsider (404) | verified live (40 to 42) |
+| The calendar auto-join | **stood in for**: `placement.place_bot` called with the exact request `join_runner._place` builds; no calendar, no scheduler |
+| The bot and the notes | **stood in for**: a stand-in bot provider; the notes step writes a ready meeting; no model, no mail |
+| What the Share dialog actually sends, the card wording | by web tests only (`web/tests/share-dialog.test.tsx`, `web/tests/meeting-team-card.test.tsx`), fed the captures above |
+| The migration on the real server's data | **not run on the real server**; rehearsed on a scratch database (1 team of 3 changed in the rehearsal) |
+
+## 15. Default templates: every workspace has the four, and a meeting never needs a template named
 
 *Added 2026-11-30 (fix for the owner's report: Luran Team's Templates list was empty and a meeting started there never got its bot). Every response below is copied from `docs/fe-captures/workspaces/default-templates-NN-*.json`, captured against the running app by `scripts/capture_workspace_default_templates.py`.*
 
-### 14.1 The rule, in the FE's terms
+### 15.1 The rule, in the FE's terms
 
 Every workspace (personal, team, class) has the four standard templates: Client call, General, Interview, Team update (the list is sorted by name; the workspace's *default* is the oldest one, "General"). Anyone who may write a workspace's templates can add more. A workspace's template list is **never empty**, and starting a meeting never fails because the workspace has none.
 
@@ -693,7 +838,7 @@ Every workspace (personal, team, class) has the four standard templates: Client 
 | `POST /api/meetings` with a template of another workspace | **Unchanged**: 400 `template_required`. |
 | `DELETE /api/templates/{id}` on the last live template | **Unchanged**: 409 `last_template`. |
 
-### 14.2 Real responses
+### 15.2 Real responses
 
 `GET /api/templates` with `X-Team-Id: 3` for "Luran Team", which had **no template rows** (capture 05, status 200; two of the four shown, the others have the same shape):
 
@@ -756,14 +901,14 @@ Deleting the last template (capture 17, status 409):
 }
 ```
 
-### 14.3 What the FE must do
+### 15.3 What the FE must do
 
 - **New meeting form:** when the template list is empty (not expected any more), send **no** `template_id`. Never send `Number("")` = `0`: that is 400 `template_required` ("Choose a template for the notes."), which is what the person saw on 2026-11-30. `web/components/app/new-meeting-form.tsx` does this.
 - **Templates screen:** never present "copy from your personal workspace" as the way to get templates. The four are already there. "Copy from my personal workspace" stays as an optional extra button for owners and admins of a team workspace. An empty list (not expected) says to reload and offers Add template.
 - **Vocabulary:** may legitimately be empty ("0 terms" plus the add field); its "Copy from my personal workspace" button is optional too. Unchanged.
 - A person who deleted down to one template gets 409 `last_template`: show its `message` as it is.
 
-### 14.4 Verification table (section 14)
+### 15.4 Verification table (section 15)
 
 | Behaviour | Status |
 |---|---|
@@ -771,5 +916,5 @@ Deleting the last template (capture 17, status 409):
 | Meeting started in an empty workspace with no `template_id` / `null` gets the default (General) | verified live (08, 09, 12); the bot host is a stand-in (`FakeBotHost`), no real bot was sent |
 | Foreign template refused, last template cannot be deleted | verified live (11, 17) |
 | Calendar auto-join and Send now in an empty workspace | by tests only (`tests/test_join_runner.py`, `tests/test_send_now.py`, `tests/test_workspace_default_templates.py`), not captured over HTTP: they need a connected calendar |
-| Migration 0067 on production-shaped data | rehearsed (`scripts/rehearse_workspaces_cutover.py`: 7 empty workspaces seeded, no existing row changed); not run on the real server |
+| Migration 0068 on production-shaped data | rehearsed (`scripts/rehearse_workspaces_cutover.py`: 7 empty workspaces seeded, no existing row changed); not run on the real server |
 | The web screens (new-meeting form, Templates empty note) | vitest cases written; not run locally (no `node_modules` here), CI runs them; not looked at in a browser |

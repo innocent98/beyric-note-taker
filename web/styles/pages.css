@@ -862,6 +862,8 @@
 .sh-box:checked::after { content: ""; width: 4px; height: 8px; margin-bottom: 2px; border: solid var(--on-primary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .sh-box:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .sh-box:disabled { cursor: not-allowed; opacity: 0.5; }
+.sh-team-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sh-team-head .sh-add { margin-right: 0; }
 .sh-add { flex: none; margin-right: 12px; font-size: var(--text-xs); }
 .sh-add-input { flex: none; width: 200px; height: 32px; margin-right: 12px; font-size: var(--text-xs); }
 .sh-attach { align-self: flex-start; }

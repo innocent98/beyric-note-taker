@@ -46,8 +46,10 @@ export default async function MeetingPage({ params, searchParams }: Props) {
   const teamSize = !teams && !teamsFailed && meeting.can_share ? await api.team.get().then((team) => team.member_count, () => 0) : 0;
   // For "Share notes": the team's addresses (a participant that matches a member gets theirs) and
   // the shares so far. Either failing only leaves the dialog without them.
-  // With several teams the addresses are those of the team the meeting is shared with (else the default team).
-  const teamApi = teams && meeting.team ? await serverApi({ teamId: meeting.team.id }) : api;
+  // With several teams the addresses are those of the meeting's own workspace when that is a team (so a
+  // member never sees another team's people), else of the team it is shared with, else the default team.
+  const memberTeamId = meeting.workspace && !meeting.workspace.is_personal ? meeting.workspace.id : (meeting.team?.id ?? null);
+  const teamApi = teams && memberTeamId !== null ? await serverApi({ teamId: memberTeamId }) : api;
   const [members, shares] = meeting.can_share
     ? await Promise.all([
         teamApi.team.members().then((r) => r.members, () => []),
