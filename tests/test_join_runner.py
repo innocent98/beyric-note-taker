@@ -1659,7 +1659,8 @@ def test_reactivating_a_suspended_account_brings_its_planned_joins_back(session,
     from app import admin
 
     make_user(session, "root@example.test", admin=True)
-    start = T0 + timedelta(days=30)  # the reactivation reads the real clock: a future meeting
+    # the reactivation reads the real clock: a meeting 30 days from today is a future one
+    start = datetime.now(UTC).replace(microsecond=0) + timedelta(days=30)
     future = materialise(session, ada, cal, "future", start=start)
     over = materialise(session, ada, cal, "over", start=at(-30), code="ddd-eeee-fff")
     admin.update_user(session, ada.user, {"status": "suspended"})
