@@ -340,7 +340,44 @@ def _resolve_tags(
     result, chosen, listed, bot = _earlier_rules(value, own_names, by_elimination, reading, kept)
     if reading is not None:
         _name_by_timeline(result, reading, bot, listed, chosen)
+    if kept is not None:
+        _note_untagged_people(result, kept, bot)
     return result
+
+
+def _note_untagged_people(
+    result: dict[str, dict[str, str]], kept: meet_timeline.Reading, bot: set[str]
+) -> None:
+    """Whatever route named the tags (Skribby's own `given` names included), a participant Meet
+    lit for `meet_timeline.MIN_EXTRA_SECONDS` or more whom no named tag stands for is a voice the
+    diarization folded into other people's tags (meeting 51: three people spoke, four tags, none
+    the third person's, every tag named by Skribby itself). The tags then carry
+    `EXTRA_SPEAKER_SMALL`, whatever the person's share: the transcript is marked incomplete
+    (`holds_other_speakers`) and the line correction may move that person's lines to them
+    (`speaker_correction.extra_names`). The routes that name a tag from nothing already set it, or
+    refuse on a large share; this covers the meeting where nothing needed naming. Changes `result`
+    in place and never touches a tag's name. It runs only when EVERY tag has a name (a tag left
+    unnamed is "Unknown speaker" and is judged by that share, and a partly named meeting such as
+    meeting 39 is left as it was), and it stays silent when it cannot tell who is untagged: no
+    names or no speaking intervals in the events, or a named tag that is nobody in Meet's
+    participant list (its person would count as untagged by mistake)."""
+    if not kept.shown or not kept.lit_known:
+        return
+    named = [info for info in result.values() if info.get("name")]
+    if not named or len(named) != len(result):
+        return  # a tag left unnamed already shows as "Unknown speaker": the meeting is not clean
+    people: set[str] = set()
+    for info in named:
+        person = _in_the_call(info["name"], kept.shown, bot)
+        if person is None:
+            return
+        people.add(person)
+    _refuse, note = _extra_share(kept, people, bot)
+    if not note:
+        return
+    for info in named:
+        if not info.get("note"):
+            info["note"] = EXTRA_SPEAKER_SMALL
 
 
 def _meeting_gate(reading: meet_timeline.Reading, named: dict[str, str]) -> str | None:

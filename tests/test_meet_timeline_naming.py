@@ -901,13 +901,14 @@ def test_an_over_split_person_is_named_by_meet_not_by_the_chain():
     # chain would hold Bo on tag 3 and name tag 9 Ada; Meet clearly has Bo on tag 9, so the chain's
     # name is refused and the timeline rule names it Bo.
     got = one_tag_case(0.0, 100.0, listed=(ADA, BO))
-    assert got == {"name": BO, "how": "meet_timeline", "note": ""}
+    # Eve speaks on no tag in this fixture, so the meeting also carries the untagged-person note
+    assert got == {"name": BO, "how": "meet_timeline", "note": skribby.EXTRA_SPEAKER_SMALL}
 
 
 def test_a_round_two_name_needs_meets_positive_lead_of_one_and_a_half_times():
     # Tag 9 lists Ada and Bo; Bo is held by tag 3, so the chain proposes Ada: Meet must lead.
     clear = one_tag_case(100.0, 0.0, listed=(ADA, BO))
-    assert clear == {"name": ADA, "how": "elimination", "note": ""}
+    assert clear == {"name": ADA, "how": "elimination", "note": skribby.EXTRA_SPEAKER_SMALL}
     assert one_tag_case(80.0, 50.0, listed=(ADA, BO))["name"] == ADA  # 1.6x
     close = one_tag_case(70.0, 50.0, listed=(ADA, BO))  # 1.4x: no lead, nothing is named
     assert close["name"] == "" and close["how"] == "unknown"
@@ -961,8 +962,9 @@ def test_an_over_split_person_on_two_tags_is_named_by_meet_not_blocked_by_a_roun
     listed = {"9": [ADA, BO], "10": [ADA, BO], "1": [CY], "3": [BO]}
     items, spans = layout(table, listed, extra={EVE: 100.0})
     tags = resolve(items, events_record(spans))
-    assert tags["9"] == {"name": BO, "how": "meet_timeline", "note": ""}
-    assert tags["10"] == {"name": BO, "how": "meet_timeline", "note": ""}
+    note = skribby.EXTRA_SPEAKER_SMALL  # Eve speaks on no tag
+    assert tags["9"] == {"name": BO, "how": "meet_timeline", "note": note}
+    assert tags["10"] == {"name": BO, "how": "meet_timeline", "note": note}
 
 
 def test_two_tags_that_would_both_take_a_name_get_neither_in_a_chain_too():
@@ -1062,7 +1064,8 @@ def test_a_participant_off_the_tags_own_candidate_list_is_ignored_for_the_count(
     # 10 s participant are not on that list, so they do not make the answer ambiguous.
     items, events = exclusion_case(listed={"2": [CH, DE]}, more={"Echo Sample": 10.0})
     events["participants"].append({"name": "Dial In Sample", "events": []})
-    assert settle(items, events)["2"] == {"name": CH, "how": "meet_exclusion", "note": ""}
+    got = settle(items, events)["2"]
+    assert (got["name"], got["how"]) == (CH, "meet_exclusion")  # the untagged-person note aside
     # ...but two people on the list are ambiguous.
     items, events = exclusion_case(listed={"2": [CH, "Echo Sample"]}, more={"Echo Sample": 10.0})
     assert settle(items, events)["2"]["exclusion"] == "participants"
