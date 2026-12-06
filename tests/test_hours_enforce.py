@@ -7,7 +7,7 @@ The clock is injected everywhere (`now=`); the one exception is the admin cap ed
 grant with the database's own time."""
 
 import logging
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -713,8 +713,11 @@ def payload(app, email="ada@example.test"):
 
 
 def test_the_usage_payload_carries_the_new_fields_and_keeps_the_old_ones(session, ada, enforce_app):
-    grant(session, ada, 10 * HOUR, kind="plan_period", starts=T0, expires=T0 + 30 * DAY)
-    count(session, ada, 9 * HOUR, now=T0 + timedelta(minutes=1))
+    # The payload is read through the app, which reads the real clock: the grant must be in force
+    # today, not 30 days from a fixed date that has since passed.
+    now = datetime.now(UTC)
+    grant(session, ada, 10 * HOUR, kind="plan_period", starts=now - DAY, expires=now + 30 * DAY)
+    count(session, ada, 9 * HOUR, now=now - timedelta(minutes=1))
     body = payload(enforce_app)
     # Old names, now read from the person's grants: the bar is "used of held".
     assert (body["used_seconds"], body["cap_seconds"]) == (9 * HOUR, 10 * HOUR)
