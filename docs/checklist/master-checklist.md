@@ -3,6 +3,13 @@
 
 ## Status snapshot (2026-11-13 addendum below; 2026-11-10, 00:15 WAT, reconciled against `main` at `176387e`; the 2026-11-07 detail below is history)
 
+**Addendum 2026-12-06: a third person with no tag is no longer invisible (meeting 51)** (branch `fix/untagged-speaker-notice`, SOP `docs/sop/2026-12-06-untagged-speaker-notice.md`; no migration, no new setting, no endpoint or FE guide change; PR number in the PR; **not merged: waits for his typed word**)
+- [x] Cause read from the saved evidence: Skribby made 4 tags for 3 speakers (none for Oluwaseyi, 15.2% of lit time); our notice and the line correction's destination list hang on `extra_speaker_small`, which only the nameless-tag routes set
+- [x] `_note_untagged_people` (`app/skribby.py`): every tag named + a participant lit 10 s or more with no tag = note on the named tags (no share limit); silent without events, with an unnamed tag, or when a named tag matches nobody in Meet's list
+- [x] Tests: meeting-51 shape in `tests/test_speaker_naming_relaxed.py` (notice, moved lines, Zoom/Teams no-op, cough, unnamed tag); four older assertions in `tests/test_meet_timeline_naming.py` updated; pure naming tests pass locally, DB-backed ones are left to CI
+- [ ] **Not proven live:** after merge and deploy, rebuild meeting 51 (evidence kept to about 2026-12-11; `docs/sop/2026-11-16-rebuild-meeting-from-evidence.md`, `ID=51`)
+- [ ] Follow-up: model bake-off on meeting 51's audio if the split keeps failing (meetings 34, 46, 51)
+
 **Addendum 2026-11-30: every workspace has the four default templates** (branch `fix/workspace-default-templates`, SOP `docs/sop/2026-11-30-default-templates-in-every-workspace.md`; FE guide `docs/fe-integration-guide-workspaces.md` section 14; **migration 0068, seed only, changes production data: needs an Opus review**; PR number in the PR; **not merged: waits for his typed word**)
 - [x] Reproduced on a live local stack: an older team workspace (no template rows after the cutover) lists `[]`, web send bot is 400 `template_required` (the form sent `0`), calendar join fails `no_template`, Send now 409
 - [x] `teams.ensure_default_templates` on new teams, classes and a new account's personal workspace; migration 0068 seeds every workspace with no live template (idempotent, downgrade no-op by design); rehearsed on the production-shaped dataset (7 empty workspaces seeded, 0 FAIL)

@@ -416,3 +416,98 @@ def test_without_a_named_tag_the_extra_share_counts_a_tag_left_blank_too():
     )
     tags = resolve(items, events, timeline=True)
     assert named(tags) == {"0": "", "1": ""}
+
+
+# ---- Part 3: every tag already named, and a third person with no tag (the meeting-51 shape) ----
+
+
+def meeting_51_like(cy_lines=5, named_by_skribby=True):
+    """Skribby names every tag itself (`speaker_name` on its segments) and finds no tag for Cy:
+    two tags are Ada's, one is Bo's, and Cy's lines sit inside Ada's second tag, credited to Ada.
+    Cy is lit 50 s of 350 s (14.3%): over the share that makes the one-to-one rule refuse, but
+    nothing needs naming here, so only the notice and the line correction can see him."""
+    items, spans, at = [], {ADA: [], BO: [], CY: []}, 0.0
+    plan = [("0", ADA)] * 12 + [("2", ADA)] * 8 + [("2", CY)] * cy_lines + [("1", BO)] * 10
+    for index, (tag, lit) in enumerate(plan):
+        owner = BO if tag == "1" else ADA
+        items.append(
+            {
+                "speaker": tag,
+                "speaker_name": owner if named_by_skribby else None,
+                "potential_speaker_names": [],
+                "start": at,
+                "end": at + 10.0,
+                "transcript": f"placeholder words {index}",
+            }
+        )
+        spans[lit].append((at, at + 10.0))
+        at += 50.0
+    return items, events_record(spans)
+
+
+def test_a_third_person_with_no_tag_marks_the_named_tags_and_the_transcript_incomplete():
+    items, events = meeting_51_like()
+    tags = skribby._resolve_tags(items, (BOT,), True, events, True)
+    assert {tag: info["name"] for tag, info in tags.items()} == {"0": ADA, "2": ADA, "1": BO}
+    assert {info["how"] for info in tags.values()} == {"given"}  # no name was changed or invented
+    assert {info["note"] for info in tags.values()} == {skribby.EXTRA_SPEAKER_SMALL}
+    record = skribby._evidence({"transcript": items}, (BOT,), True, events, True)
+    assert skribby.holds_other_speakers(record["tags"])
+
+
+def test_a_third_person_with_no_tag_gets_their_lines_when_only_they_were_lit():
+    items, events = meeting_51_like()
+    out = skribby._segments({"transcript": items}, (BOT,), True, events, True, True)
+    assert [s["speaker"] for s in out[:20]] == [ADA] * 20
+    assert [s["speaker"] for s in out[20:25]] == [CY] * 5
+    assert [s["speaker"] for s in out[25:]] == [BO] * 10
+
+
+def test_the_notice_does_not_need_the_timeline_naming_switch():
+    items, events = meeting_51_like()
+    tags = skribby._resolve_tags(items, (BOT,), True, events, False)
+    assert {info["note"] for info in tags.values()} == {skribby.EXTRA_SPEAKER_SMALL}
+
+
+def test_no_untagged_person_means_no_note():
+    items, events = meeting_51_like(cy_lines=0)
+    tags = skribby._resolve_tags(items, (BOT,), True, events, True)
+    assert {info["note"] for info in tags.values()} == {""}
+
+
+def test_a_cough_is_not_an_untagged_person():
+    # Cy is lit 5 s in all: under `MIN_EXTRA_SECONDS` (10 s), a cough and not a speaker
+    items, events = meeting_51_like(cy_lines=0)
+    events = events_record({ADA: [(0.0, 400.0)], BO: [(450.0, 550.0)], CY: [(600.0, 605.0)]})
+    tags = skribby._resolve_tags(items, (BOT,), True, events, True)
+    assert {info["note"] for info in tags.values()} == {""}
+
+
+def test_without_speaker_events_nothing_changes():
+    # Zoom, Teams, or a failed fetch: no events, so no note and no moved line
+    items, _events = meeting_51_like()
+    tags = skribby._resolve_tags(items, (BOT,), True, None, True)
+    assert {info["note"] for info in tags.values()} == {""}
+    out = skribby._segments({"transcript": items}, (BOT,), True, None, True, True)
+    assert CY not in {s["speaker"] for s in out}
+
+
+def test_a_named_tag_that_is_nobody_in_the_call_keeps_the_notice_silent():
+    # Skribby's name does not match anybody Meet lists: we cannot say who is untagged
+    items, events = meeting_51_like()
+    for item in items:
+        if item["speaker"] == "1":
+            item["speaker_name"] = "Someone Else"
+    tags = skribby._resolve_tags(items, (BOT,), True, events, True)
+    assert {info["note"] for info in tags.values()} == {""}
+
+
+def test_a_meeting_with_an_unnamed_tag_is_left_as_it_was():
+    # one tag stays unnamed (it is "Unknown speaker" already); the notice does not widen to it
+    items, events = meeting_51_like()
+    for item in items:
+        if item["speaker"] == "1":
+            item["speaker_name"] = None
+    tags = skribby._resolve_tags(items, (BOT,), True, events, False)  # no timeline naming
+    assert tags["1"]["name"] == ""
+    assert {tags["0"]["note"], tags["2"]["note"]} == {""}
