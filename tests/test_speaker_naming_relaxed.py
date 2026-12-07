@@ -159,15 +159,19 @@ def test_elimination_off_records_would_be_and_no_name_with_the_timeline_on_or_of
 
 
 @pytest.mark.parametrize("seconds", [50.0, 90.0])
-def test_a_large_extra_share_stays_blank_with_the_timeline_on(seconds):
-    # Cy lit 12% and 20% of all lit time: the owner's policy is that this stays blank, and the
-    # timeline's candidate-only mode must not name the tags round the veto
+def test_a_large_extra_share_no_longer_blanks_the_voices_meet_identifies(seconds):
+    # Cy lit 12% and 20% of all lit time (owner, 2026-12-07: blank names lose more than a notice).
+    # The one-to-one rule still refuses; the timeline names the tags Meet clearly leads
     items, events = timeline_case(SMALL, people=(ADA, BO, CY), extra={CY: seconds})
-    for timeline in (True, False):
-        tags = resolve(items, events, timeline=timeline)
-        assert named(tags) == {"0": "", "1": ""}
-        assert tags["0"]["one_to_one"] == "extra_speaker"
-        assert not skribby.holds_other_speakers(tags)
+    tags = resolve(items, events, timeline=True)
+    assert named(tags) == {"0": ADA, "1": BO}
+    assert {t["how"] for t in tags.values()} == {"meet_timeline"}
+    assert skribby.holds_other_speakers(tags)
+    # with the timeline switch off there is no other route: blank, as before
+    tags = resolve(items, events, timeline=False)
+    assert named(tags) == {"0": "", "1": ""}
+    assert tags["0"]["one_to_one"] == "extra_speaker"
+    assert not skribby.holds_other_speakers(tags)
 
 
 def test_many_small_extras_are_one_share_for_the_veto():
@@ -175,10 +179,12 @@ def test_many_small_extras_are_one_share_for_the_veto():
     people = (ADA, BO, CY, DI, EVE, FLO)
     extra = {CY: 9.9, DI: 9.9, EVE: 9.9, FLO: 9.9}
     items, events = timeline_case(SMALL, people=people, extra=extra)
-    for timeline in (True, False):
-        tags = resolve(items, events, timeline=timeline)
-        assert named(tags) == {"0": "", "1": ""}
-        assert tags["0"]["one_to_one"] == "extra_speaker"
+    tags = resolve(items, events, timeline=False)
+    assert named(tags) == {"0": "", "1": ""}
+    assert tags["0"]["one_to_one"] == "extra_speaker"
+    tags = resolve(items, events, timeline=True)
+    assert named(tags) == {"0": ADA, "1": BO}
+    assert skribby.holds_other_speakers(tags)
 
 
 def test_a_few_small_extras_together_under_the_share_are_named_with_the_note():
@@ -368,15 +374,24 @@ def merged_tag_case(cy_seconds, *, partial=False):
 
 
 @pytest.mark.parametrize("partial", [False, True])
-@pytest.mark.parametrize("timeline", [True, False])
-def test_a_large_extra_share_stays_blank_whatever_route_would_name_the_tags(timeline, partial):
+def test_a_large_extra_share_is_named_by_the_timeline_with_the_note(partial):
     # Cy lit 65 s of 417 (15.6%): the one-to-one shape does not fit (two names, or the name on
-    # under 80% of the segments), and the timeline's candidate-only mode must still refuse
+    # under 80% of the segments); the timeline names what Meet clearly leads and says the rest
     items, events = merged_tag_case(65.0, partial=partial)
-    tags = resolve(items, events, timeline=timeline)
+    tags = resolve(items, events, timeline=True)
+    assert named(tags) == {"0": ADA, "1": BO}
+    assert skribby.holds_other_speakers(tags)
+    out = skribby._segments({"transcript": items}, (BOT,), True, events, True, True)
+    assert CY in {s["speaker"] for s in out}  # their own lines go to them
+
+
+@pytest.mark.parametrize("partial", [False, True])
+def test_with_the_timeline_off_a_large_extra_share_stays_blank(partial):
+    items, events = merged_tag_case(65.0, partial=partial)
+    tags = resolve(items, events, timeline=False)
     assert named(tags) == {"0": "", "1": ""}
     assert not skribby.holds_other_speakers(tags)
-    out = skribby._segments({"transcript": items}, (BOT,), True, events, timeline, True)
+    out = skribby._segments({"transcript": items}, (BOT,), True, events, False, True)
     assert {s["speaker"] for s in out} == {""}
 
 
@@ -407,15 +422,16 @@ def test_a_small_extra_share_by_the_timeline_lets_the_correction_move_that_perso
     assert speaker_correction.extra_names(tags, placed) == [CY]
 
 
-def test_without_a_named_tag_the_extra_share_counts_a_tag_left_blank_too():
+def test_without_a_named_tag_a_tag_left_blank_is_counted_as_an_untagged_person():
     # Meet leads tag 1 with Cy, whom its candidates [Di, Eve] do not list: it stays blank, and Cy's
-    # lit time is an extra voice (65 of 267 s), so tag 0 is not named either
+    # lit time is an extra voice (65 of 267 s): tag 0 is named and says so
     table = {"0": ([200.0, 0.0, 0.0, 0.0], 220.0), "1": ([2.0, 0.0, 65.0, 0.0], 100.0)}
     items, events = timeline_case(
         table, listed={"0": [ADA, BO], "1": [DI, EVE]}, people=(ADA, BO, CY, DI)
     )
     tags = resolve(items, events, timeline=True)
-    assert named(tags) == {"0": "", "1": ""}
+    assert named(tags) == {"0": ADA, "1": ""}
+    assert tags["0"]["note"] == skribby.EXTRA_SPEAKER_SMALL
 
 
 # ---- Part 3: every tag already named, and a third person with no tag (the meeting-51 shape) ----
@@ -511,3 +527,54 @@ def test_a_meeting_with_an_unnamed_tag_is_left_as_it_was():
     tags = skribby._resolve_tags(items, (BOT,), True, events, False)  # no timeline naming
     assert tags["1"]["name"] == ""
     assert {tags["0"]["note"], tags["2"]["note"]} == {""}
+
+
+# ---- Part 4: nobody named by Skribby, one person with no voice of their own (meeting 53) ----
+
+
+def meeting_53_like(listed=None):
+    """Meeting 53's overlap table (columns Ada, Bo, Cy; then the tag's seconds). Skribby named no
+    tag and lists all three as possible. Meet clearly has Ada on tag 0 and Bo on tag 1; tag 2 is
+    Ada and Cy mixed and tag 3 is thin. Cy leads no tag and holds over a quarter of the lit time."""
+    table = {
+        "0": ([154.5, 47.9, 21.0], 268.8),
+        "1": ([57.1, 249.9, 58.8], 491.4),
+        "2": ([154.1, 41.7, 205.9], 532.6),
+        "3": ([37.1, 16.1, 18.0], 87.8),
+    }
+    everyone = [ADA, BO, CY]
+    listed = listed or {tag: everyone for tag in table}
+    return timeline_case(table, listed=listed, people=tuple(everyone))
+
+
+def test_the_voices_meet_clearly_identifies_are_named_although_a_third_person_has_no_tag():
+    items, events = meeting_53_like()
+    tags = resolve(items, events)
+    assert (tags["0"]["name"], tags["1"]["name"]) == (ADA, BO)
+    assert {tags["0"]["note"], tags["1"]["note"]} == {skribby.EXTRA_SPEAKER_SMALL}
+    assert (tags["2"]["name"], tags["3"]["name"]) == ("", "")  # mixed or thin: no guess
+    assert skribby.holds_other_speakers(tags)
+
+
+def test_the_unnamed_voices_lines_take_the_one_person_meet_shows_speaking():
+    items, events = meeting_53_like()
+    out = skribby._segments({"transcript": items}, (BOT,), True, events, True, True)
+    names = {s["speaker"] for s in out}
+    assert {ADA, BO, CY} <= names  # Cy gets lines although no tag is theirs
+
+
+def test_a_one_to_one_refusal_for_an_untagged_person_still_names_the_clear_voice():
+    # one name listed per tag, the third person over the share: one-to-one refuses the meeting, and
+    # only the tag Meet clearly identifies is named
+    table = {"0": ([150.0, 0.0, 60.0], 260.0), "1": ([2.0, 150.0, 0.0], 170.0)}
+    items, events = timeline_case(table, people=(ADA, BO, CY))
+    tags = resolve(items, events)
+    assert tags["0"]["name"] == "" and tags["0"]["one_to_one"] == "extra_speaker"
+    assert tags["1"]["name"] == BO and tags["1"]["note"] == skribby.EXTRA_SPEAKER_SMALL
+
+
+def test_a_voice_whose_clear_leader_skribby_does_not_list_stays_unnamed():
+    items, events = meeting_53_like(listed={"0": [BO, CY], "1": [ADA, BO], "2": [CY], "3": [ADA]})
+    tags = resolve(items, events)
+    assert tags["0"]["name"] == ""  # Meet says Ada, Skribby does not list Ada there
+    assert tags["1"]["name"] == BO

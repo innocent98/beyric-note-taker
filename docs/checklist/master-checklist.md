@@ -3,6 +3,12 @@
 
 ## Status snapshot (2026-11-13 addendum below; 2026-11-10, 00:15 WAT, reconciled against `main` at `176387e`; the 2026-11-07 detail below is history)
 
+**Addendum 2026-12-07: clearly identified voices are named even when one person has no voice of their own (meeting 53)** (branch `fix/name-clear-voices`, SOP `docs/sop/2026-12-07-name-clear-voices.md`; no migration, no new setting, no endpoint or FE guide change; PR number in the PR; **not merged: waits for his typed word**)
+- [x] Cause: Skribby named no voice; a third person over 10% of lit time with no voice blanked all four (272 of 272 lines). Not caused by #292 (same result before and after it)
+- [x] Candidate-only mode names the voices Meet clearly leads and Skribby lists, notes them, and the line correction names single-speaker lines; owner said yes 2026-12-07
+- [x] 681 naming tests pass locally against Postgres 17
+- [ ] **Not proven live:** after deploy, rebuild meeting 53 (evidence to about 2026-12-14) and meeting 51 (to 2026-12-11; its dry run on 2026-12-06 read as intended)
+
 **Addendum 2026-12-06: a third person with no tag is no longer invisible (meeting 51)** (branch `fix/untagged-speaker-notice`, SOP `docs/sop/2026-12-06-untagged-speaker-notice.md`; no migration, no new setting, no endpoint or FE guide change; PR number in the PR; **not merged: waits for his typed word**)
 - [x] Cause read from the saved evidence: Skribby made 4 tags for 3 speakers (none for Oluwaseyi, 15.2% of lit time); our notice and the line correction's destination list hang on `extra_speaker_small`, which only the nameless-tag routes set
 - [x] `_note_untagged_people` (`app/skribby.py`): every tag named + a participant lit 10 s or more with no tag = note on the named tags (no share limit); silent without events, with an unnamed tag, or when a named tag matches nobody in Meet's list

@@ -109,17 +109,19 @@ def test_with_elimination_off_nothing_is_named_but_would_be_is_recorded():
 # ---- shapes that must stay unnamed ----
 
 
-def test_three_voices_merged_into_two_tags_stay_unnamed_meeting_32_shape():
+def test_the_merged_tag_stays_unnamed_meeting_32_shape():
     # Cy spoke 60 s inside Ada's tag (60 of 362 s lit, 17%: over the share a stray voice may have);
-    # Skribby lists one name per tag; Meet lit Cy but no tag is his. Refused with `extra_speaker`,
-    # and the timeline's candidate-only mode does not get round the veto, switch on or off
+    # Skribby lists one name per tag; Meet lit Cy but no tag is his. One-to-one refuses with
+    # `extra_speaker`. With the timeline on, only Bo's clean tag is named: Ada leads the merged tag
+    # 2.5 times, under the margin, so no name is put on a mixed voice
     table = {"0": ([150.0, 0.0, 60.0], 260.0), "1": ([2.0, 150.0, 0.0], 170.0)}
     items, events = timeline_case(table, people=(ADA, BO, CY))
-    for timeline in (True, False):
-        tags = resolve(items, events, timeline=timeline)
-        assert named(tags) == {"0": "", "1": ""}
-        assert tags["0"]["one_to_one"] == tags["1"]["one_to_one"] == "extra_speaker"
-        assert tags["0"]["how"] == "unknown"
+    tags = resolve(items, events, timeline=False)
+    assert named(tags) == {"0": "", "1": ""}
+    assert tags["0"]["one_to_one"] == tags["1"]["one_to_one"] == "extra_speaker"
+    tags = resolve(items, events, timeline=True)
+    assert named(tags) == {"0": "", "1": BO}
+    assert tags["0"]["how"] == "unknown"
 
 
 def test_a_merged_tag_that_lists_both_people_stays_unnamed():
