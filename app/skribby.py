@@ -777,9 +777,10 @@ def _name_by_timeline(
             # means no derived name for that shape, the timeline included)
             info["timeline"] = "not_eligible"
             continue
-        if candidate_only and info.get("one_to_one"):
-            # the one-to-one rule looked at this meeting and refused it (`extra_speaker`,
-            # `not_in_call`, `contradicted`): the candidate-only mode may not name round the veto
+        if candidate_only and info.get("one_to_one") not in (None, "extra_speaker"):
+            # the one-to-one rule found a name that is not in the call or that Meet contradicts:
+            # the candidate-only mode may not name round that veto. Its `extra_speaker` veto does
+            # not bind here: this mode names only a voice Meet itself clearly identifies
             info["timeline"] = gate
             continue
         key, why = meet_timeline.verdict(
@@ -801,15 +802,14 @@ def _name_by_timeline(
             continue
         result[tag] = {"name": reading.shown[key], "how": "meet_timeline", "note": ""}
     if candidate_only:
-        # the same extra-share policy as the one-to-one rule: people the named tags do not hold,
-        # a tag left blank included, may not add up to `MAX_EXTRA_SHARE` of the lit time; a small
-        # share is named and says so (`extra_speaker_small`, so the transcript is marked incomplete)
-        refuse, small = _extra_share(reading, set(pending.values()), bot)
+        # People the named tags do not hold (a tag left blank included) never blank the voices
+        # Meet clearly identifies, however large their share (meeting 53: a third person mixed
+        # into another voice used to leave all four voices unnamed). From `MIN_EXTRA_SECONDS` the
+        # named tags say so (`extra_speaker_small`): the transcript is marked incomplete and the
+        # line correction may give that person the lines only they were speaking over
+        _, untagged = _extra_share(reading, set(pending.values()), bot)
         for tag, key in pending.items():
-            if refuse:
-                result[tag]["timeline"] = "extra_speaker"
-                continue
-            note = EXTRA_SPEAKER_SMALL if small else ""
+            note = EXTRA_SPEAKER_SMALL if untagged else ""
             result[tag] = {"name": reading.shown[key], "how": "meet_timeline", "note": note}
     else:
         _name_by_exclusion(result, reading, bot, listed, chosen)

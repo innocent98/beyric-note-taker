@@ -1,5 +1,8 @@
 # SOP: speaker naming, relaxed (a small extra voice no longer blanks a meeting, and the gates that blank real meetings were reviewed)
 
+> **Changed 2026-12-07:** the "a large untagged share stays blank" rule no longer applies to the timeline's candidate-only
+> mode. See `docs/sop/2026-12-07-name-clear-voices.md`.
+
 **What shipped.** (1) The `extra_speaker` veto of the one-to-one rule is now a share, not a switch: when the people lit
 for 10 s or more who have no tag add up to **under 10% of all lit time**, the tags are named anyway (`how: one_to_one`,
 `note: extra_speaker_small`), the transcript is marked `speakers_incomplete`, and the line correction may move that
