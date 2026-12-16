@@ -96,6 +96,10 @@ services:
       DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@db:5432/notetaker
     ports:
       - "127.0.0.1:8021:8000"  # operator and rollback access; visitors reach FastAPI through `next`
+    # Deleting a meeting (here, and `scripts/delete_user.py`) removes its recording, so this
+    # service needs the same volume as `worker`. Without it the delete silently removed nothing.
+    volumes:
+      - audiodata:/srv/data/audio
     # The notes export (WeasyPrint, in a child process) adds about 100 MiB while it runs on top of
     # the app's own ~90 MiB (docs/spike/export-pdf-memory.md); this keeps a runaway from taking the
     # shared server's memory. `next` has 512m.

@@ -21,6 +21,7 @@ from app.pipeline import (
     advance_meeting,
     delete_expired_audio,
     delete_fetched_copies,
+    delete_orphan_audio,
     run_shadow_checks,
 )
 from app.recipes import service as recipe_service
@@ -125,7 +126,9 @@ def background_jobs(session: Session, mailer: mail.Mailer | None, now: datetime)
 
 
 def hourly_jobs(session: Session, now: datetime, provider=None) -> None:
-    """The hourly jobs, each on its own: deleting expired audio, and the housekeeping of
+    """The hourly jobs, each on its own: deleting expired audio, removing the audio folders of
+    meetings that no longer exist (only this process can be sure to see them), and the
+    housekeeping of
     `app/maintenance.py` (the unverified-account sweep, the mail outbox scrub and the rest). One
     that fails every time (the provider down for the audio cleanup, say) must not stop the other, so
     each is caught and logged by type only."""
@@ -135,8 +138,14 @@ def hourly_jobs(session: Session, now: datetime, provider=None) -> None:
         if removed:
             logger.info("deleted audio for %s meetings", removed)
 
+    def orphan_audio() -> None:
+        removed = delete_orphan_audio(session)
+        if removed:
+            logger.info("deleted %s left-behind audio folders", removed)
+
     for name, job in (
         ("audio cleanup", audio),
+        ("orphan audio", orphan_audio),
         ("maintenance", lambda: maintenance.run_hourly(session, now)),
     ):
         try:
