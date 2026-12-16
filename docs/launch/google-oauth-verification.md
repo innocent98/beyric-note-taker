@@ -2,6 +2,8 @@
 
 Prepared 2026-11-20. Docs only; nothing here changes the app. Public repo: no secrets, no personal addresses.
 
+**Updated 2026-12-16** after Google's compliance email: the privacy text was corrected (section 5), the video script gained the two warning screens (section 8) and the reply to send is in section 11. Line numbers and "read" dates elsewhere in this file are as of 2026-11-20.
+
 **How to read the marks.** Every statement about what Google requires carries a source tag like `[G1]` that points to the table in section 1 (URL and the date it was read). A statement about our own app carries a file and line. **NOT VERIFIED** means a Google page did not say it, or could not be read; it is never filled from memory. Google's pages show no "last updated" date except the User Data Policy page (15 February 2024); the dates below are the days they were read.
 
 ## 0. The short version
@@ -139,8 +141,8 @@ Reviewers compare the policy and home page with the app and the video [G2][G10].
 
 | # | Claim | Problem | Fix, before or at submission |
 |---|---|---|---|
-| 1 | Policy "Google Meet:" bullet: "if you turn on joining meetings you start yourself, Google tells us when a Meet call you host begins" (`privacy-content.tsx:45`) | No screen asks for the Meet scope (`web/lib/api/client.ts:617`); the feature is parked (checklist P0.2, P0.10). The policy describes a permission we do not request. A reviewer comparing scopes to text will see a feature in the policy that is not in the app. | Remove the bullet in a small code PR (this task is docs only). If Meet push is ever built, it needs its own scope review (checklist V0a) |
-| 2 | Policy "Google Calendar:" bullet lists "title, time, organiser, attendees and meeting link" (`:44`) | True of what is received. It does not say that the description and location are read only to find the link and dropped, and that attendee addresses are not kept. The Outlook paragraph does say so (`:60`). Not wrong, but the Google paragraph is less exact than the code | Add one sentence matching `:60`. Small copy PR |
+| 1 | Policy "Google Meet:" bullet described a permission no screen asks for | **Fixed 2026-12-16** (`docs/sop/2026-12-16-privacy-google-verification.md`); the same claim on the Jinja landing page went with it | If Meet push is ever built it needs its own scope review (checklist V0a) |
+| 2 | Policy "Google Calendar:" bullet was less exact than the code, and did not say an event title stays with the meeting and can reach OpenAI in a document request (`app/recipes/generate.py`, `_label`) | **Fixed 2026-12-16**: fields listed, description and location dropped, retention, title kept and sent to OpenAI for documents, title in emails | None |
 | 3 | Policy "Last updated 14 November 2026" (`:7`) while Terms changed on 2026-11-18 (git) and billing is live in test mode | Payment providers (Paystack, Flutterwave) are **not named anywhere in the Privacy Policy** (grep of `web/components/legal` and `app/templates`: no match). A reviewer who signs up sees billing screens | Add payment-provider rows and re-date. This is about all users, not Google data. The lawyer reads it later; it does not block |
 | 4 | Policy "Who we share with": audio goes to Skribby, ElevenLabs and OpenAI (`:77-79`) | Accurate, disclosed since #198. Reviewers read Limited Use as applying to Google user data only. Calendar data does not go to these vendors (the meeting link goes to Skribby to join, which is "to provide the feature") | None. Keep: the video should not imply audio is Google data |
 | 5 | Landing "Not used to train models" (`content.ts:112`) | Already reworded to "our providers say they do not train" with the Privacy Policy named; no "AES-256" or "end to end" claim remains (`content.ts:111`) | None |
@@ -170,7 +172,7 @@ Written to be true of today's app. Re-read against the app one last time on the 
 
 ### 7.1 How will the app use the data (one answer for the whole project)
 
-> Beyric Note Taker (https://notes.beyrictech.com) is a meeting note taker for teams. A signed-in user can connect their Google Calendar so that the note taker joins their online meetings by itself instead of asking them to paste a link each time. We read the user's upcoming calendar events (the title, start and end time, the video-meeting link, whether they organise the event, how many people are invited and their own reply) and use them for two things only, both visible in the app: to decide which meetings the note taker should join, following the join rules the user chooses on the Settings page, and to show the user their upcoming meetings on the Meetings page. We do not create, change or delete calendar events. We read an event's description and location only to look for a meeting link and do not keep them. We keep attendee counts, not attendee addresses. We keep the data for as long as the event is upcoming and delete it two days after the event ends, and immediately when the user disconnects. Google user data is not used for advertising, is not sold, is not used to train AI models, and is not read by our staff except for support the user asks for, security or legal reasons. The sign-in permissions (openid, email, profile) are used only to create the account and show the user's name and address.
+> Beyric Note Taker (https://notes.beyrictech.com) is a meeting note taker for teams. A signed-in user can connect their Google Calendar so that the note taker joins their online meetings by itself instead of asking them to paste a link each time. We read the user's upcoming calendar events (the title, start and end time, the video-meeting link, whether they organise the event, how many people are invited and their own reply) and use them for two things only, both visible in the app: to decide which meetings the note taker should join, following the join rules the user chooses on the Settings page, and to show the user their upcoming meetings on the Meetings page. We do not create, change or delete calendar events. We read an event's description and location only to look for a meeting link and do not keep them. We keep attendee counts, not attendee addresses. We keep the calendar data for as long as the event is upcoming and delete it two days after the event ends, and immediately when the user disconnects. The title and meeting link of an event the note taker joins stay with that meeting until the user deletes it; the title is shown in the app and in messages about the meeting, and is sent to OpenAI's API when someone asks for a document made from that meeting. Google user data is not used for advertising, is not sold, is not used to train AI models, and is not read by our staff except for support the user asks for, security or legal reasons. The sign-in permissions (openid, email, profile) are used only to create the account and show the user's name and address.
 
 ### 7.2 Scope justification: `calendar.events.readonly` (G3 step 13.1, G11)
 
@@ -210,7 +212,7 @@ Record on the real production site at `https://notes.beyrictech.com`, with a **t
 | 2 | Sign in page, press **Continue with Google** | "I sign in with Google." | Sign-in flow, if used [G3] |
 | 3 | Google's sign-in consent screen. **Pause 4 seconds** with the address bar readable (it shows the client ID) and the app name visible. Show the language toggle on English | "Google shows the app name and asks only for name, email and profile." | App name, client ID in the address bar, scopes [G3] |
 | 4 | Back in the app: Meetings page with no calendar connected, then **Settings → Calendar** | "Nothing from my calendar has been read yet. Calendar access is a separate, optional step." | Incremental consent, in context |
-| 5 | Press **Connect Google Calendar** | "I connect my Google Calendar." | Grant flow start [G3] |
+| 5 | Press **Connect Google Calendar**, then continue past the app's own "Google will warn that it has not verified Beyric yet" note and, on Google's warning screen, **Advanced** and continue | "I connect my Google Calendar. Google warns because this review is still open." | Grant flow start [G3]; both warning screens show while unverified |
 | 6 | Google's consent screen for the calendar. **Pause 5 seconds**, address bar with the client ID visible, scope list expanded so "View events on all your calendars" (or the owned wording, whichever is final) is readable | "This is the permission: read-only access to calendar events. The app cannot change my calendar. I allow it." | Exact scopes on the consent screen [G2][G3] |
 | 7 | Back in Settings, "Connected", then the **Upcoming** list on the Meetings page showing the Meet event | "The app now lists my upcoming meetings. This is the first use: showing me what is coming." | Feature using the scope [G3] |
 | 8 | The auto-join rule picker: choose "All meetings with a video link", show a per-meeting switch | "The second use: I choose which meetings the note taker joins. It uses the event's start time and meeting link." | Feature using the scope [G3] |
@@ -246,7 +248,40 @@ Google calls these estimates, "not guaranteed", and they "vary based on develope
 
 ## 11. Reviewer replies
 
-Reply to the last email from the verification team [G5]. Keep answers short and point to the section of the policy or the minute mark in the video. Keep this page open when answering; if Google asks why a narrower scope was not chosen, section 3 is the answer.
+Reply to the last email from the verification team [G5], after checking the same request shows in the Console's Verification Center. Keep answers short. If Google asks why a narrower scope was not chosen, section 3 is the answer.
+
+### 11.1 Reply to the compliance checklist email (drafted 2026-12-16)
+
+Send only after: the privacy text of 2026-12-16 is live; the Console's Data Access page shows no Meet scope; the owned-scope question (open question 1) is tested or you accept answering it later; the video link works. Fill every bracket.
+
+> Hello Third Party Data Safety Team,
+>
+> We audited Beyric Note Taker (project beyric-note-taker, 516564833631) against your checklist.
+>
+> **Scopes.** We request openid, email and profile (sign-in) and one sensitive scope, https://www.googleapis.com/auth/calendar.events.readonly. The Data Access page lists exactly these. The calendar scope is asked only when the user presses "Connect Google Calendar" in Settings, never at sign-in.
+>
+> **Justification.** The note taker joins the user's online meetings at their start time, using the event's time and video link. We only call events.list and events.get on the primary calendar, from one hour ago to 14 days ahead. We never create, change or delete events. The free/busy scope returns no links or titles, and the public scope covers public calendars only. [Add the result of the owned-scope test.]
+>
+> **Demo video.** [UNLISTED YOUTUBE LINK]. It shows the consent screen with the scope expanded and the client ID in the address bar, the upcoming meetings, the auto-join rules and disconnect.
+>
+> **Source account impact.** None: the scope is read-only. Disconnecting deletes the user's stored calendar data and revokes the token.
+>
+> **Live app.** The project is In production. We request no scope beyond those listed.
+>
+> **Access.** Use "Continue with Google". No card is needed (the trial is 3 hours over 14 days) and there is no phone verification. Path: Settings, Calendar, "Connect Google Calendar".
+>
+> **Privacy policy.** https://notes.beyrictech.com/privacy covers access, use, sharing, protection, retention and deletion.
+>
+> **Data transfer.** Calendar data is not sold or given to advertisers or brokers. It leaves our service only to provide the features: the meeting link goes to our meeting-bot provider (Skribby) so the note taker can join; the event title becomes the meeting's name, so it appears in emails about the meeting (sent through Resend) and in the Slack message a team turns on, and it is sent to OpenAI's API when a user asks for a document from that meeting. OpenAI states that API data is not used to train its models.
+>
+> **Limited Use.** Beyric Note Taker's use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements. We do not use Google user data to develop, improve or train AI or machine learning models. People at Beyric do not read it except for support the user asks for, security, or legal reasons.
+>
+> **Prohibited uses and restricted scopes.** We use only the Calendar API. We request no restricted scopes, so the security assessment does not apply.
+>
+> Regards,
+> [Name], Beyrichq LTD
+
+Not verified when drafted: what the Console declares, the video, whether the owned scope returns invited events, and the trial hours on the live server.
 
 ## 12. Adebayo does this himself
 
