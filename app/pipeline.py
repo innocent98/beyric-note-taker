@@ -10,6 +10,7 @@ errors can carry key fragments or request details); only the exception type is l
 import logging
 import os
 import random
+import re
 import shutil
 import threading
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import delete, select
+from sqlalchemy import text as sql
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, object_session
 
@@ -228,6 +230,58 @@ _speaker_misses: dict[int, tuple[int, datetime]] = {}
 
 def audio_path(meeting_id: int) -> Path:
     return Path(get_settings().audio_dir) / str(meeting_id) / "source.webm"
+
+
+# A meeting's audio folder is named by its id. Nothing else under the audio folder matches this
+# (`rebuild-backups/`, say), so the sweep below never looks at it.
+_MEETING_FOLDER = re.compile(r"[1-9][0-9]*")
+
+
+def delete_orphan_audio(session: Session) -> int:
+    """Delete the audio folders whose meeting no longer exists; how many were removed.
+
+    `delete_expired_audio` walks meeting rows, so a folder that outlives its row (a delete that
+    could not remove it) would never be found there. Only the worker runs this.
+
+    A folder is removed only if it is a real directory (not a link) named like a meeting id, no
+    meeting has that id, and this database has issued it: a higher number means the database is
+    not the one that made the folder (wrong, empty or restored from an older backup), and then
+    nothing is known about it.
+    """
+    # Listed BEFORE the database is read. A meeting's row is committed before its folder is made,
+    # so every folder listed here has a row visible below unless the meeting was deleted.
+    try:
+        with os.scandir(get_settings().audio_dir) as entries:
+            folders = {
+                int(entry.name): Path(entry.path)
+                for entry in entries
+                if _MEETING_FOLDER.fullmatch(entry.name) and entry.is_dir(follow_symlinks=False)
+            }
+    except FileNotFoundError:
+        return 0
+    issued = session.scalar(
+        sql("SELECT pg_sequence_last_value(pg_get_serial_sequence('meetings', 'id')::regclass)")
+    )
+    ids = [meeting_id for meeting_id in folders if meeting_id <= (issued or 0)]
+    existing = set(session.scalars(select(Meeting.id).where(Meeting.id.in_(ids))))
+    session.commit()
+    removed = 0
+    for meeting_id in ids:
+        if meeting_id in existing:
+            continue
+        try:
+            shutil.rmtree(folders[meeting_id])
+        except FileNotFoundError:
+            continue  # removed meanwhile by the delete itself
+        except OSError as exc:
+            logger.error(
+                "meeting %s: could not remove its left-behind audio (%s)",
+                meeting_id,
+                type(exc).__name__,
+            )
+            continue
+        removed += 1
+    return removed
 
 
 def _lookup(provider, meeting: Meeting) -> BotMeeting:

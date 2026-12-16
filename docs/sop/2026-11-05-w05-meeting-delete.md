@@ -26,6 +26,8 @@ Spec 3.3 and 13.1: a deleted meeting deletes everything taken from it, and the l
 - `tests/test_migrations.py::test_0021_*`: FK rule `n` to `c`, a notification goes with its meeting, downgrade, upgrade.
 - Live capture: `docs/fe-captures/meeting-delete/` (real HTTP).
 
+**Correction 2026-12-16:** the audio folder was not in fact removed on the server (`web`, which runs the delete, had no audio volume). Fixed in `docs/sop/2026-12-16-audio-delete-orphans.md`.
+
 ## Operate / roll back
 - Deploy: the migration runs with the app; it drops and recreates one foreign key (a brief lock on `notifications`, a handful of rows). **Number clash:** 0021 currently has `down_revision = "0019"`; when the C13 migration 0020 merges first, whoever merges second must re-point (`0021.down_revision = "0020"`) so `alembic heads` stays one.
 - Roll back: `alembic downgrade 0020`/`0019` restores `SET NULL`. Deleted meetings are not recoverable (no soft delete); backups hold them for 14 days.

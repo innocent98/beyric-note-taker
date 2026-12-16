@@ -8,7 +8,7 @@ Meeting 32 (2026-11-10 evening, Google Meet, about 46 minutes) had three people:
 
 ## How to run it
 
-**Run it in the `worker` container, not `web`:** `compose.yaml` mounts the audio volume (`audiodata:/srv/data/audio`) only on `worker`; `web` cannot see the audio. Within 7 days of the meeting (audio and Skribby evidence are both deleted after 7 days):
+**Run it in the `worker` container, not `web`:** `worker` is the process that writes the audio. (`web` mounted no audio volume until 2026-12-16; it does now, see `docs/sop/2026-12-16-audio-delete-orphans.md`.) Within 7 days of the meeting (audio and Skribby evidence are both deleted after 7 days):
 
 **What went wrong on 2026-11-10.** The first live run sent the whole of meeting 32 (4 chunks of about 15 minutes). It timed out on chunk 1 with `APITimeoutError after 3 attempt(s)`: the request timeout was 300 s and the shared retry helper tries 3 times, each time re-sending the whole 15-minute chunk. Every attempt may be billed, so Adebayo's OpenAI balance dropped by more than expected, and we had no answer. So the script now **starts with a short slice, tries once, and says what it can have cost**.
 

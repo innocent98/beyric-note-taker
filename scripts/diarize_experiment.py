@@ -1,6 +1,6 @@
 """Diagnostic: does an OpenAI diarizing model separate the voices Skribby merged? Read-only.
 
-Run it in the `worker` container (only `worker` mounts the audio volume; `web` does not):
+Run it in the `worker` container (the process that writes the audio):
 
     docker compose exec -T worker python scripts/diarize_experiment.py 32 --window 330-510 --dry-run
     docker compose exec -T worker python scripts/diarize_experiment.py 32 --window 330-510

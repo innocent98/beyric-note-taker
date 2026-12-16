@@ -50,8 +50,9 @@ refuses ("expired" or "no saved evidence"): there is nothing to rebuild from and
 **Decisions.** (1) `transcript_source` gets a new value, `skribby-rebuilt`, instead of `skribby`: it says what
 the text is made from, is the marker that makes a second run a no-op, and nothing in the app branches on the value
 (only `scripts/transcript_shadow_report.py` groups by it and will list it as its own row). (2) The script runs in
-the **worker** container, not `web`: the worker mounts the persistent audio volume (`audiodata`), `web` mounts
-nothing, so a backup written from `web` would vanish at the next recreate. (3) The backup is a JSON file, not a
+the **worker** container, not `web`: the worker mounts the persistent audio volume (`audiodata`), `web` mounted
+nothing at the time, so a backup written from `web` would have vanished at the next recreate (`web` mounts the
+volume since 2026-12-16, `docs/sop/2026-12-16-audio-delete-orphans.md`). (3) The backup is a JSON file, not a
 table: no migration, and the private text sits in one place that the person deletes. (4) Rejected: keeping the old text in
 a new column (a migration for a one-off); printing the old text to stdout (it would land in terminal history and
 chat); re-running extraction inline (the worker already does it, with its claim and retry rules).
