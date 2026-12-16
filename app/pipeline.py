@@ -13,6 +13,7 @@ import random
 import re
 import shutil
 import threading
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -237,16 +238,30 @@ def audio_path(meeting_id: int) -> Path:
 _MEETING_FOLDER = re.compile(r"[1-9][0-9]*")
 
 
+def _deleted_meeting_ids(session: Session, ids: Iterable[int]) -> set[int]:
+    """Which of these meeting ids this database issued and has no meeting for now. Commits.
+
+    A higher number than any issued means the database is not the one that made the file
+    (wrong, empty or restored from an older backup), and then nothing is known about it. List the
+    files BEFORE calling this: a meeting's row is committed before anything is written for it.
+    """
+    issued = session.scalar(
+        sql("SELECT pg_sequence_last_value(pg_get_serial_sequence('meetings', 'id')::regclass)")
+    )
+    known = {meeting_id for meeting_id in ids if meeting_id <= (issued or 0)}
+    existing = set(session.scalars(select(Meeting.id).where(Meeting.id.in_(known))))
+    session.commit()
+    return known - existing
+
+
 def delete_orphan_audio(session: Session) -> int:
     """Delete the audio folders whose meeting no longer exists; how many were removed.
 
     `delete_expired_audio` walks meeting rows, so a folder that outlives its row (a delete that
     could not remove it) would never be found there. Only the worker runs this.
 
-    A folder is removed only if it is a real directory (not a link) named like a meeting id, no
-    meeting has that id, and this database has issued it: a higher number means the database is
-    not the one that made the folder (wrong, empty or restored from an older backup), and then
-    nothing is known about it.
+    A folder is removed only if it is a real directory (not a link) named like a meeting id, and
+    `_deleted_meeting_ids` says that meeting is gone.
     """
     # Listed BEFORE the database is read. A meeting's row is committed before its folder is made,
     # so every folder listed here has a row visible below unless the meeting was deleted.
@@ -259,16 +274,8 @@ def delete_orphan_audio(session: Session) -> int:
             }
     except FileNotFoundError:
         return 0
-    issued = session.scalar(
-        sql("SELECT pg_sequence_last_value(pg_get_serial_sequence('meetings', 'id')::regclass)")
-    )
-    ids = [meeting_id for meeting_id in folders if meeting_id <= (issued or 0)]
-    existing = set(session.scalars(select(Meeting.id).where(Meeting.id.in_(ids))))
-    session.commit()
     removed = 0
-    for meeting_id in ids:
-        if meeting_id in existing:
-            continue
+    for meeting_id in _deleted_meeting_ids(session, folders):
         try:
             shutil.rmtree(folders[meeting_id])
         except FileNotFoundError:
@@ -282,6 +289,82 @@ def delete_orphan_audio(session: Session) -> int:
             continue
         removed += 1
     return removed
+
+
+# The old transcript and notes `scripts/rebuild_meeting_from_evidence.py` saves before it replaces
+# them, so that a rebuild can be undone. They hold what people said: they go when their meeting is
+# deleted, and in any case after this long (as long as the audio and the evidence are kept).
+REBUILD_BACKUP_FOLDER = "rebuild-backups"
+REBUILD_BACKUP_DAYS = 7
+# The script's file name: `meeting-<id>-<UTC time it was saved>.json`.
+_REBUILD_BACKUP = re.compile(r"meeting-([1-9][0-9]*)-([0-9]{8}T[0-9]{12}Z)\.json")
+
+
+def rebuild_backup_dir() -> Path:
+    return Path(get_settings().audio_dir) / REBUILD_BACKUP_FOLDER
+
+
+def _rebuild_backups() -> list[tuple[int, datetime, Path]]:
+    """`(meeting id, when saved, path)` of every backup: a regular file (not a link) directly in
+    the backup folder (not a link either), named as the script names them. Nothing else is listed,
+    so nothing else is ever removed."""
+    folder = rebuild_backup_dir()
+    if folder.is_symlink():
+        return []
+    found = []
+    try:
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                name = _REBUILD_BACKUP.fullmatch(entry.name)
+                if not name or not entry.is_file(follow_symlinks=False):
+                    continue
+                try:
+                    saved = datetime.strptime(name[2], "%Y%m%dT%H%M%S%fZ").replace(tzinfo=UTC)
+                except ValueError:
+                    continue
+                found.append((int(name[1]), saved, Path(entry.path)))
+    except FileNotFoundError:
+        return []
+    return found
+
+
+def _remove_backup(meeting_id: int, path: Path) -> bool:
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        return False  # removed meanwhile
+    except OSError as exc:
+        logger.error(
+            "meeting %s: could not remove a rebuild backup (%s)", meeting_id, type(exc).__name__
+        )
+        return False
+    return True
+
+
+def delete_rebuild_backups_of(meeting_ids: Iterable[int]) -> None:
+    """Remove the backups of meetings that have just been deleted. It never fails the delete:
+    what cannot be removed is logged and left to the worker's hourly sweep."""
+    wanted = set(meeting_ids)
+    try:
+        for meeting_id, _, path in _rebuild_backups():
+            if meeting_id in wanted:
+                _remove_backup(meeting_id, path)
+    except OSError as exc:
+        logger.error("could not read the rebuild backups (%s)", type(exc).__name__)
+
+
+def delete_expired_rebuild_backups(session: Session, now: datetime) -> int:
+    """Remove the backups older than `REBUILD_BACKUP_DAYS`, and any whose meeting is gone; how many
+    were removed. The age is read from the file's name, not its modification time, which a copy
+    changes. Only the worker runs this."""
+    backups = _rebuild_backups()  # listed before the database is read
+    gone = _deleted_meeting_ids(session, {meeting_id for meeting_id, _, _ in backups})
+    cutoff = now - timedelta(days=REBUILD_BACKUP_DAYS)
+    return sum(
+        _remove_backup(meeting_id, path)
+        for meeting_id, saved, path in backups
+        if saved < cutoff or meeting_id in gone
+    )
 
 
 def _lookup(provider, meeting: Meeting) -> BotMeeting:

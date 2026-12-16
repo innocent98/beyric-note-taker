@@ -69,7 +69,7 @@ from app.models import (
     VocabularyTerm,
     WaitlistEntry,
 )
-from app.pipeline import RECORDING_GRACE, audio_path
+from app.pipeline import RECORDING_GRACE, audio_path, delete_rebuild_backups_of
 from app.recipes import cleanup as recipe_cleanup
 
 logger = logging.getLogger(__name__)
@@ -302,6 +302,7 @@ def purge_user(
     else:
         session.execute(delete(User).where(User.id == user_id))
     session.commit()
+    delete_rebuild_backups_of(meeting_ids)
 
 
 def _hand_workspace_lists_on(session: Session, user_id: int) -> None:

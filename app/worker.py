@@ -20,6 +20,7 @@ from app.models import AppState, Meeting, User
 from app.pipeline import (
     advance_meeting,
     delete_expired_audio,
+    delete_expired_rebuild_backups,
     delete_fetched_copies,
     delete_orphan_audio,
     run_shadow_checks,
@@ -127,11 +128,10 @@ def background_jobs(session: Session, mailer: mail.Mailer | None, now: datetime)
 
 def hourly_jobs(session: Session, now: datetime, provider=None) -> None:
     """The hourly jobs, each on its own: deleting expired audio, removing the audio folders of
-    meetings that no longer exist (only this process can be sure to see them), and the
-    housekeeping of
-    `app/maintenance.py` (the unverified-account sweep, the mail outbox scrub and the rest). One
-    that fails every time (the provider down for the audio cleanup, say) must not stop the other, so
-    each is caught and logged by type only."""
+    meetings that no longer exist (only this process can be sure to see them), removing old
+    rebuild backups, and the housekeeping of `app/maintenance.py` (the unverified-account sweep,
+    the mail outbox scrub and the rest). One that fails every time (the provider down for the audio
+    cleanup, say) must not stop the others, so each is caught and logged by type only."""
 
     def audio() -> None:
         removed = delete_expired_audio(session, now, provider=provider or build_provider())
@@ -143,9 +143,15 @@ def hourly_jobs(session: Session, now: datetime, provider=None) -> None:
         if removed:
             logger.info("deleted %s left-behind audio folders", removed)
 
+    def rebuild_backups() -> None:
+        removed = delete_expired_rebuild_backups(session, now)
+        if removed:
+            logger.info("deleted %s rebuild backups", removed)
+
     for name, job in (
         ("audio cleanup", audio),
         ("orphan audio", orphan_audio),
+        ("rebuild backups", rebuild_backups),
         ("maintenance", lambda: maintenance.run_hourly(session, now)),
     ):
         try:
