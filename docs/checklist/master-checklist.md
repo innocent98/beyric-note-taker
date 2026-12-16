@@ -1305,3 +1305,9 @@ Goal: a **person** subscribes; the hours are theirs; teams are only a place to s
 - [ ] Terms line "The Service is free during the pilot" (`web/components/legal/terms-content.tsx:30`) replaced (it is the wording he rejected for the pricing page)
 - [ ] Lawyer: the twelve billing questions in the spec's section 9 and the six open from #198; accountant: the VAT questions in the same section
 - [ ] Deferred (not in this build): a seat-based team plan for companies (spec 10A: the subscription row already says who pays and who it is for; `sponsor_team_id` is added later; no seat screens designed), self-service refunds, annual billing, a Business plan, usage-based overage billing, coupons, a billing admin console beyond refunds, HubSpot
+
+**Addendum 2026-12-16: privacy text corrected for Google's review** (branch `fix/privacy-google-verification`, SOP `docs/sop/2026-12-16-privacy-google-verification.md`, no migration):
+
+- [x] Meet claim removed, calendar title and field disclosures added, reply drafted (`docs/launch/google-oauth-verification.md` section 11.1); tests of the touched files pass locally
+- [ ] Merged, deployed and the live `/privacy` page checked
+- [ ] Adebayo: Console shows no Meet scope; owned-scope test; video; send the reply
