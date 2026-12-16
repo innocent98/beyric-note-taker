@@ -244,3 +244,21 @@ def test_the_pages_say_what_a_workspace_holds_who_sees_it_and_what_leaving_and_d
         assert claim in terms, claim
     for page in (privacy, terms):  # the decision: policy changes carry no notice promise
         assert "we will notify" not in page.lower() and "we will email you" not in page.lower()
+
+
+def test_the_google_section_names_only_the_calendar_permission(anon_client):
+    # No screen asks for the Meet scope; Google compares this page with what the app requests.
+    page = text(anon_client, PRIVACY)
+    assert "Google Meet:" not in page
+    assert "a Meet call you host begins" not in page
+
+
+def test_an_event_title_kept_with_a_meeting_is_disclosed_as_reaching_openai(anon_client):
+    page = text(anon_client, PRIVACY)
+    for claim in (
+        "its title and meeting link are kept with that meeting until the meeting is deleted",
+        "sent to OpenAI when someone asks for a document made from that meeting",
+        "with each meeting's title, which for a meeting joined from your calendar is the event's "
+        "title",
+    ):
+        assert claim in page.replace("&#39;", "'"), claim
