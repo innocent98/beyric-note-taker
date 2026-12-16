@@ -53,7 +53,7 @@ the text is made from, is the marker that makes a second run a no-op, and nothin
 the **worker** container, not `web`: the worker mounts the persistent audio volume (`audiodata`), `web` mounted
 nothing at the time, so a backup written from `web` would have vanished at the next recreate (`web` mounts the
 volume since 2026-12-16, `docs/sop/2026-12-16-audio-delete-orphans.md`). (3) The backup is a JSON file, not a
-table: no migration, and the private text sits in one place that the person deletes. (4) Rejected: keeping the old text in
+table: no migration, and the private text sits in one place, which empties itself after 7 days (2026-12-16, `docs/sop/2026-12-16-rebuild-backup-expiry.md`). (4) Rejected: keeping the old text in
 a new column (a migration for a one-off); printing the old text to stdout (it would land in terminal history and
 chat); re-running extraction inline (the worker already does it, with its claim and retry rules).
 
@@ -109,9 +109,11 @@ says the owner rewrote the notes, unless `--force` (the old notes are saved in t
   changed.
 * **What is in it.** The old `transcript`, `speaker_transcript`, `speakers_incomplete`, `transcript_source`, `notes`
   and `template_id`, the meeting id and the time. **It holds what people said.** It lives only on the server, must
-  **not be posted or pasted anywhere public**, and is **not removed when the meeting or the account is deleted**
-  (the audio retention job only removes the per-meeting audio folders), so Step 5 deletes it once the result is checked.
-* **Putting it back.** `--restore FILE --apply` writes those five fields back and queues the quiet re-read of the lists
+  **not be posted or pasted anywhere public**. **Since 2026-12-16** it is removed when the meeting is deleted
+  (by hand, with a team or with an account), and otherwise **7 days after it was saved** by the worker's hourly
+  jobs (`docs/sop/2026-12-16-rebuild-backup-expiry.md`). Only files in the default folder are covered: one written
+  elsewhere with `--backup-dir` is yours to delete. Step 5 removes it sooner, once the result is checked.
+* **Putting it back.** Within those 7 days only. `--restore FILE --apply` writes those five fields back and queues the quiet re-read of the lists
   from the old notes. It refuses a meeting that has changed since the rebuild (its `transcript_source` is not
   `skribby-rebuilt` any more), one whose owner rewrote the notes **after** the backup was taken (a rewrite leaves
   `transcript_source` as it was, so this is read from the `notes` rows of the ledger newer than the backup; it is
@@ -296,6 +298,7 @@ EOF
 
 ### Step 4 (only if needed). Roll back: put the old text and notes back
 
+The backup lasts 7 days from when it was saved; after that there is nothing to put back.
 First list the backups and pick the file of that meeting (the name has the meeting number and the time). Then put
 its name in `FILE` and run the second block. **A good result:** `RESTORED meeting N`. It stops by itself, changing
 nothing, if the meeting changed since the rebuild or if putting the old notes back would remove something a person touched
@@ -318,9 +321,9 @@ docker compose exec -T worker python scripts/rebuild_meeting_from_evidence.py --
 EOF
 ```
 
-### Step 5. When you are happy with the result: delete the backup
+### Step 5 (optional). When you are happy with the result: delete the backup early
 
-It holds what people said and is not deleted with the meeting or the account. Run this only when the rebuilt meeting reads
+It holds what people said. It goes by itself after 7 days, or when the meeting is deleted. Run this only when the rebuilt meeting reads
 right (and you do not want the way back any more). Same `FILE` as above.
 
 ```bash

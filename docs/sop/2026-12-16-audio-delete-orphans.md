@@ -51,5 +51,5 @@ ssh haven-respite 'cd /opt/beyric-note-taker && ids=$(docker compose exec -T db 
 - **Roll back:** revert the commit and redeploy. Folders the sweep removed cannot be brought back (they are not in the database backups, and are not meant to exist).
 
 ## Follow-ups
-- `rebuild-backups/*.json` hold a meeting's words and survive both meeting deletion and the 7-day rule; today they are removed by hand only (`docs/sop/2026-11-16-rebuild-meeting-from-evidence.md`).
+- `rebuild-backups/*.json` hold a meeting's words and survived both meeting deletion and the 7-day rule: closed by `docs/sop/2026-12-16-rebuild-backup-expiry.md`.
 - The meeting delete test stubs `audio_path`; the compose test is what now guards the mount.

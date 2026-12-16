@@ -79,6 +79,7 @@ from app.pipeline import (
     REASON_PROVIDER_GONE,
     SEND_UNCONFIRMED,
     audio_path,
+    delete_rebuild_backups_of,
     is_join_failure,
     manual_retry_wait,
     send_again,
@@ -900,10 +901,10 @@ def delete_meeting(session: Session, provider: BotProvider, meeting: Meeting) ->
     decisions, open questions, review items and notifications reference it `ON DELETE CASCADE`,
     and a table added later must do the same: `tests/test_meeting_delete.py` fails until it does),
     plus what no foreign key can reach: mail still waiting for the meeting (its id sits in a JSON
-    payload), the audio folder, and the provider's copy of the recording. Rows kept on purpose, with
-    `meeting_id` nulled: `usage_entries` (the hours stay spent), `ai_runs` (cost and the daily
-    translation count) and `scheduled_joins` (the calendar event stays joined, so the scheduler
-    does not send a bot to it again). None of those holds a word of the meeting.
+    payload), the audio folder, any rebuild backup, and the provider's copy of the recording. Rows
+    kept on purpose, with `meeting_id` nulled: `usage_entries` (the hours stay spent), `ai_runs`
+    (cost and the daily translation count) and `scheduled_joins` (the calendar event stays joined,
+    so the scheduler does not send a bot to it again). None of those holds a word of the meeting.
     """
     locked = _lock_meeting(session, meeting)
     if locked.status in ACTIVE:
@@ -972,6 +973,7 @@ def delete_meeting(session: Session, provider: BotProvider, meeting: Meeting) ->
         pass
     except OSError:
         logger.error("meeting %s: could not remove its audio folder", meeting_id)
+    delete_rebuild_backups_of([meeting_id])
 
 
 def can_end(meeting: Meeting) -> bool:

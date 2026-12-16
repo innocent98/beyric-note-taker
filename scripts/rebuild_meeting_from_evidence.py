@@ -47,9 +47,10 @@ QUIET (`mark_pending(quiet=True)`: no "New" badge, no assignee mail, no Slack or
 stops, unless `--force`, when a person has touched an item that the new notes would lose
 (`docs/sop/2026-11-16-rebuild-meeting-from-evidence.md`).
 
-The backup holds what people said: it lives only on the server's audio volume, is never to be posted
-anywhere public, and is not deleted with the meeting or the account, so delete it once the result is
-checked.
+The backup holds what people said: it lives only on the server's audio volume and is never to be
+posted anywhere public. It is removed when the meeting is deleted, and otherwise 7 days after it was
+saved (`pipeline.REBUILD_BACKUP_DAYS`, the worker's hourly jobs), so an undo has to be run within
+those 7 days.
 """
 
 import argparse
@@ -101,7 +102,6 @@ REBUILT = "skribby-rebuilt"  # `meetings.transcript_source` (String(16)) after a
 # for the owner's own rewrite.
 LEDGER_MARK = "+rebuild"
 BACKUP_VERSION = 1
-BACKUP_FOLDER = "rebuild-backups"
 LOCK_WAIT = "5s"
 LABEL = re.compile(r"(?m)^\[([^\]\n]{1,80})\]:[ \t]*")
 KINDS = ("decisions", "open questions", "review items", "tasks")
@@ -700,7 +700,10 @@ def _apply(session: Session, meeting_id: int, plan: Plan, *, force, folder, clie
             "if that is what is wanted (the old notes are saved in the backup)."
         )
     path = save_backup(meeting, folder, now)
-    kept = f"A backup of the old text was saved anyway at {path} (private)."
+    kept = (
+        f"A backup of the old text was saved anyway at {path} (private; removed automatically "
+        f"after {pipeline.REBUILD_BACKUP_DAYS} days)."
+    )
     found = plan.candidate
     assert found is not None
     try:
@@ -771,6 +774,10 @@ def _apply(session: Session, meeting_id: int, plan: Plan, *, force, folder, clie
         "working."
     )
     out(f"  Backup of the old text (PRIVATE, holds what people said; never post it): {path}")
+    out(
+        f"  It is removed automatically after {pipeline.REBUILD_BACKUP_DAYS} days, or when the "
+        "meeting is deleted: put the old text back before then, if at all."
+    )
     out(
         "  To put the old text back: python scripts/rebuild_meeting_from_evidence.py "
         f"--restore {path} --apply"
@@ -852,7 +859,7 @@ def run(argv: list[str], client=None) -> int:
     parser.add_argument(
         "--backup-dir",
         metavar="DIR",
-        help=f"where the backup goes (default: audio dir/{BACKUP_FOLDER})",
+        help=f"where the backup goes (default: audio dir/{pipeline.REBUILD_BACKUP_FOLDER})",
     )
     args = parser.parse_args(argv)
     if bool(args.restore) == (args.meeting_id is not None):
@@ -860,7 +867,7 @@ def run(argv: list[str], client=None) -> int:
     try:
         if args.restore:
             return restore(Path(args.restore), apply=args.apply, force=args.force)
-        folder = Path(args.backup_dir or Path(get_settings().audio_dir) / BACKUP_FOLDER)
+        folder = Path(args.backup_dir or pipeline.rebuild_backup_dir())
         if client is None and args.apply:
             from app.notes import _client
 
